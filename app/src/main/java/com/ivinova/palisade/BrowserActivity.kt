@@ -404,7 +404,7 @@ class BrowserActivity : BaseActivity() {
 
             override fun onPageStop(session: GeckoSession, success: Boolean) {
                 tab.progress = 100
-                if (tab === current) { swipe.isRefreshing = false; updateUi() }
+                if (tab === current) { swipe.isRefreshing = false; updateUi(); refreshThumbSoon() }
             }
 
             override fun onProgressChange(session: GeckoSession, p: Int) {
@@ -481,7 +481,7 @@ class BrowserActivity : BaseActivity() {
         s.scrollDelegate = object : GeckoSession.ScrollDelegate {
             override fun onScrollChanged(session: GeckoSession, scrollX: Int, scrollY: Int) {
                 tab.scrollY = scrollY
-                if (tab === current) onPageScroll(scrollY)
+                if (tab === current) { onPageScroll(scrollY); refreshThumbSoon() }
             }
         }
 
@@ -1162,10 +1162,21 @@ class BrowserActivity : BaseActivity() {
         geckoView.postDelayed({ finish() }, 400)
         runCatching {
             geckoView.capturePixels().accept(
-                { bmp -> if (bmp != null) t.thumb = thumbnail(bmp); finish() },
+                // Only keep it if that tab is still on screen; otherwise the picture is of another tab.
+                { bmp -> if (bmp != null && current === t) t.thumb = thumbnail(bmp); finish() },
                 { finish() },
             )
         }.onFailure { finish() }
+    }
+
+    /**
+     * Keeps the current tab's picture fresh: a second after its page finishes loading or you stop scrolling,
+     * so when you leave the tab (any way: switcher, swipe, a link opening a new tab) its card shows it as you left it.
+     */
+    private val refreshThumb = Runnable { if (!isFinishing && !fullScreen) captureThumb {} }
+    private fun refreshThumbSoon() {
+        geckoView.removeCallbacks(refreshThumb)
+        geckoView.postDelayed(refreshThumb, 1000)
     }
 
     /** Scales the page down to card size, keeping its top part (where the content starts). */

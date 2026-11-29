@@ -1,0 +1,16 @@
+/*
+ * Unhook marks <html> with attributes like hide_shorts="true" for each switch that's on. These rules hang off
+ * the same attributes, so they follow Unhook's own settings, and cover the newer "view model" layouts
+ * YouTube rolled out that Unhook's selectors miss.
+ */
+
+/* Shorts shelves (search results, home, channel pages) and single Shorts cards in feeds. */
+html[hide_shorts=true] grid-shelf-view-model:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2),
+html[hide_shorts=true] ytm-shorts-lockup-view-model,
+html[hide_shorts=true] ytm-shorts-lockup-view-model-v2,
+html[hide_shorts=true] ytm-rich-section-renderer:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2),
+html[hide_shorts=true] ytm-video-with-context-renderer:has(.big-shorts-singleton),
+html[hide_shorts=true] ytd-rich-item-renderer:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2),
+html[hide_shorts=true] ytd-rich-section-renderer:has(ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2) {
+  display: none !important;
+}

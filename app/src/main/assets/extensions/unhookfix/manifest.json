@@ -1,0 +1,15 @@
+{
+  "manifest_version": 2,
+  "name": "Palisade Unhook fixes",
+  "version": "1.0",
+  "description": "Extra hiding rules for YouTube layouts that Unhook doesn't cover yet. Only active when the matching Unhook switch is on.",
+  "browser_specific_settings": { "gecko": { "id": "unhookfix@palisade.ivinova" } },
+  "content_scripts": [
+    {
+      "matches": ["*://www.youtube.com/*", "*://m.youtube.com/*"],
+      "css": ["unhookfix.css"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}

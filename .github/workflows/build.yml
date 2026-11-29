@@ -2,10 +2,17 @@ name: Build APK
 
 on:
   push:
+    paths-ignore: ['**.md'] # README-only changes don't need a build
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# A newer push to the same branch cancels the older build still running (main always finishes, so a
+# release is never left half-uploaded). Saves Actions minutes.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   build:
@@ -42,12 +49,8 @@ jobs:
       - name: List APKs
         run: ls -la dist
 
-      - uses: actions/upload-artifact@v4
-        continue-on-error: true # a full Actions storage quota must not fail the check
-        with:
-          name: apks
-          retention-days: 3
-          path: dist/
+      # No workflow artifacts: they count against the account's Actions storage quota, and when that's
+      # full, builds fail until GitHub recounts (hours). The APKs go to a release instead, which doesn't count.
 
       # main → the "latest" release, which the in-app updater reads.
       # Other branches → the "preview" prerelease, so a change can be installed before it's merged.

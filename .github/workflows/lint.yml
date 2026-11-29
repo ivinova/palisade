@@ -4,6 +4,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -16,13 +20,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Lint
         run: ./gradlew :app:lintRelease --stacktrace
+      # The findings go to the log only (no artifact), so lint never uses Actions storage.
       - name: Print findings
         if: always()
         run: find app/build/reports -name 'lint-results*.txt' -exec cat {} +
-      - uses: actions/upload-artifact@v4
-        continue-on-error: true
-        if: always()
-        with:
-          name: lint-report
-          retention-days: 3
-          path: app/build/reports/lint-results*

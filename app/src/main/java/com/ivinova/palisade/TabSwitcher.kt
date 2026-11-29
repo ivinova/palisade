@@ -16,6 +16,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -33,6 +34,8 @@ class TabSwitcher(
     private val onNew: (private: Boolean) -> Unit,
     /** Asks for the password (if the app lock is on) before the private tabs are shown. */
     private val unlockPrivate: (then: () -> Unit) -> Unit,
+    /** Site icons for the card headers. Not used for private tabs, so they leave no icon files behind. */
+    private val icons: Favicons,
 ) {
     private val dp = act.resources.displayMetrics.density
     private fun px(v: Int) = (v * dp).toInt()
@@ -187,8 +190,11 @@ class TabSwitcher(
             gravity = Gravity.CENTER_VERTICAL
             setPadding(px(10), 0, 0, 0)
         }
-        head.addView(TextView(act).apply { // letter badge
-            gravity = Gravity.CENTER; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+        head.addView(FrameLayout(act).apply { // site icon, or a letter badge until (or unless) there is one
+            addView(TextView(act).apply {
+                gravity = Gravity.CENTER; textSize = 10f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+            }, FrameLayout.LayoutParams(-1, -1))
+            addView(ImageView(act).apply { scaleType = ImageView.ScaleType.FIT_CENTER }, FrameLayout.LayoutParams(-1, -1))
         }, LinearLayout.LayoutParams(px(18), px(18)))
         head.addView(TextView(act).apply { // title
             textSize = 13f; maxLines = 1; ellipsize = TextUtils.TruncateAt.END; setPadding(px(8), 0, px(4), 0)
@@ -200,22 +206,30 @@ class TabSwitcher(
             setPadding(px(10), px(10), px(10), px(10))
         }, LinearLayout.LayoutParams(px(40), px(40)))
         addView(head, LinearLayout.LayoutParams(-1, px(40)))
-        addView(TextView(act).apply { // preview: big host name on a tinted panel
-            gravity = Gravity.CENTER
-            textSize = 15f
-            maxLines = 3
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(px(12), px(12), px(12), px(12))
+        addView(FrameLayout(act).apply { // preview: a picture of the page, or the host name on a tinted panel
+            addView(TextView(act).apply {
+                gravity = Gravity.CENTER
+                textSize = 15f
+                maxLines = 3
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(px(12), px(12), px(12), px(12))
+            }, FrameLayout.LayoutParams(-1, -1))
+            addView(ImageView(act).apply { scaleType = ImageView.ScaleType.CENTER_CROP }, FrameLayout.LayoutParams(-1, -1))
         }, LinearLayout.LayoutParams(-1, 0, 1f))
     }
 
     private fun bind(v: View, t: Tab) {
         val card = v as LinearLayout
         val head = card.getChildAt(0) as LinearLayout
-        val badge = head.getChildAt(0) as TextView
+        val badgeBox = head.getChildAt(0) as FrameLayout
+        val badge = badgeBox.getChildAt(0) as TextView
+        val favicon = badgeBox.getChildAt(1) as ImageView
         val title = head.getChildAt(1) as TextView
         val closeBtn = head.getChildAt(2) as ImageView
-        val preview = card.getChildAt(1) as TextView
+        val previewBox = card.getChildAt(1) as FrameLayout
+        val preview = previewBox.getChildAt(0) as TextView
+        val shot = previewBox.getChildAt(1) as ImageView
+        card.tag = t
         val host = host(t.url)
         val private = t.private
         val selected = t === current()
@@ -236,6 +250,19 @@ class TabSwitcher(
         preview.setTextColor(if (private) 0xB3FFFFFF.toInt() else color(R.color.palisade_muted))
         preview.background = GradientDrawable().apply {
             setColor((colorFor(host) and 0x00FFFFFF) or 0x22000000)
+        }
+        // The page picture (taken when you last opened the switcher from that tab) covers the host name.
+        shot.setImageBitmap(t.thumb)
+        shot.isVisible = t.thumb != null
+        // The site's icon replaces the letter badge once it's loaded (normal tabs only).
+        favicon.setImageDrawable(null)
+        favicon.isVisible = false
+        badge.isVisible = true
+        if (!private && host.isNotEmpty()) icons.load(t.url) { bmp ->
+            if (card.tag !== t) return@load // this card shows another tab by now
+            favicon.setImageBitmap(bmp)
+            favicon.isVisible = true
+            badge.isVisible = false
         }
         card.setOnClickListener { dialog.dismiss(); onSelect(t) }
     }

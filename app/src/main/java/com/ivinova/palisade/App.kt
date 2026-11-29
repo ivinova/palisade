@@ -30,6 +30,8 @@ class Tab(var session: GeckoSession, val private: Boolean) {
     var fromLink = false
     /** How far the page is scrolled down; pull-to-refresh only works at the very top. */
     var scrollY = 0
+    /** A small picture of the page for the tab switcher. Only kept in memory, never saved. */
+    var thumb: android.graphics.Bitmap? = null
 }
 
 class App : Application(), DefaultLifecycleObserver {

@@ -42,7 +42,8 @@ class Home(
     private val searchText: TextView = act.findViewById(R.id.homeSearchText)
     private val searchIcon: ImageView = act.findViewById(R.id.homeSearchIcon)
 
-    private val icons = Favicons(act)
+    /** Site icons, shared with the tab switcher. */
+    val icons = Favicons(act)
     private var items: List<Db.Entry> = emptyList()
     private val dp = act.resources.displayMetrics.density
 

@@ -78,6 +78,12 @@ class BrowserActivity : BaseActivity() {
     private lateinit var findText: EditText
     private lateinit var findCount: TextView
     private lateinit var findButtons: List<ImageView>
+    /** The search engine picker under the address bar, and the engine picked for this one search (null: your default). */
+    private lateinit var quickSearch: View
+    private lateinit var quickSearchRow: LinearLayout
+    private var searchWith: String? = null
+    /** What the address bar held when you tapped into it (the page's URL), so a tap on an engine can tell typing from not. */
+    private var urlOnFocus = ""
 
     /** Toolbar at the bottom (default) or top, and whether it hides while scrolling down. */
     private var bottomBar = true
@@ -89,7 +95,7 @@ class BrowserActivity : BaseActivity() {
     private lateinit var navbar: View
     private lateinit var bottomNav: FrameLayout
     private var bottomNavHeight = 0
-    /** Address bar at the top, buttons at the bottom (the default, like Brave). */
+    /** Address bar at the top, buttons at the bottom (the default). */
     private var splitBar = false
     private var layoutKey = ""
 
@@ -173,6 +179,8 @@ class BrowserActivity : BaseActivity() {
         findText = findViewById(R.id.findText)
         findCount = findViewById(R.id.findCount)
         findButtons = listOf(findViewById(R.id.findPrev), findViewById(R.id.findNext), findViewById(R.id.findClose))
+        quickSearch = findViewById(R.id.quickSearch)
+        quickSearchRow = findViewById(R.id.quickSearchRow)
 
         setupUrlBar()
         setupFind()
@@ -190,7 +198,7 @@ class BrowserActivity : BaseActivity() {
         shieldBtn.setOnClickListener { showShield() }
         setupPullToRefresh()
         home = Home(this, app.db, onSearch = { focusUrlBar() },
-            onOpen = { load(it.url) }, onLongPress = { bookmarkOptions(it) }, status = { blockingStatus() })
+            onOpen = { load(it.url) }, onLongPress = { bookmarkOptions(it) })
         chrome.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             if (bottom - top != chromeHeight) { chromeHeight = bottom - top; chrome.post { layoutForChrome() } }
         }
@@ -542,7 +550,7 @@ class BrowserActivity : BaseActivity() {
         urlBar.setTextColor(fg)
         urlBar.setHintTextColor(if (t.private) 0xB3FFFFFF.toInt() else c(R.color.palisade_muted))
         tabsBtn.setTextColor(fg)
-        // Like Brave: an outlined rounded square with the number of tabs inside. Drawn here rather than tinted,
+        // An outlined rounded square with the number of tabs inside. Drawn here rather than tinted,
         // because tinting the outline drawable filled it in and hid the number.
         tabsBtn.background = GradientDrawable().apply {
             cornerRadius = dp(5).toFloat()
@@ -575,7 +583,7 @@ class BrowserActivity : BaseActivity() {
 
     // ---------------------------------------------------------------- toolbar position & auto-hide
 
-    /** Pull down at the top of a page to reload it, like Brave and Chrome. */
+    /** Pull down at the top of a page to reload it. */
     private fun setupPullToRefresh() {
         swipe.setColorSchemeColors(ContextCompat.getColor(this, R.color.palisade_accent))
         swipe.setProgressBackgroundColorSchemeColor(ContextCompat.getColor(this, R.color.palisade_surface))
@@ -601,7 +609,7 @@ class BrowserActivity : BaseActivity() {
 
     /**
      * Places the toolbar (Settings → Appearance):
-     * - default: address bar at the top, buttons in their own bar along the bottom, like Brave;
+     * - default: address bar at the top, buttons in their own bar along the bottom;
      * - "Address bar at the bottom": both at the bottom;
      * - on YouTube: both at the top, clear of YouTube's own bottom bar.
      */
@@ -615,15 +623,19 @@ class BrowserActivity : BaseActivity() {
         layoutKey = key
         (chrome.layoutParams as FrameLayout.LayoutParams).gravity = if (bottomBar) Gravity.BOTTOM else Gravity.TOP
         // Rebuild the toolbar's rows. The find bar stays in place; the progress bar sits on the edge next to the page.
+        // The search engine picker sits on the side of the address row that faces the page.
         chrome.removeView(progress)
         chrome.removeView(toolbar)
+        chrome.removeView(quickSearch)
         (navbar.parent as? ViewGroup)?.removeView(navbar)
         if (bottomBar) {
             chrome.addView(progress, 0)
-            chrome.addView(toolbar, 1)
+            chrome.addView(quickSearch, 1)
+            chrome.addView(toolbar, 2)
             chrome.addView(navbar)
         } else {
             chrome.addView(toolbar, 0)
+            chrome.addView(quickSearch, 1)
             if (splitBar) bottomNav.addView(navbar) else chrome.addView(navbar)
             chrome.addView(progress)
         }
@@ -637,7 +649,8 @@ class BrowserActivity : BaseActivity() {
 
     /** Sizes the page around the toolbar. A bottom toolbar that hides floats over the page. */
     private fun layoutForChrome() {
-        val h = chromeHeight
+        // The engine picker only shows while typing: it overlaps the page instead of pushing it around.
+        val h = chromeHeight - (if (quickSearch.isVisible) quickSearch.height else 0)
         val floating = bottomBar && autoHide
         val lp = content.layoutParams as FrameLayout.LayoutParams
         lp.topMargin = if (bottomBar || fullScreen) 0 else h
@@ -717,10 +730,91 @@ class BrowserActivity : BaseActivity() {
             updateBottomNav()
             if (has) {
                 showChrome()
-                urlBar.setText(current?.url?.takeIf { it != "about:blank" } ?: "", false)
+                urlOnFocus = current?.url?.takeIf { it != "about:blank" } ?: ""
+                urlBar.setText(urlOnFocus, false)
                 urlBar.selectAll()
-            } else updateUi()
+                showEngines()
+            } else {
+                hideEngines()
+                updateUi()
+            }
         }
+    }
+
+    // ---------------------------------------------------------------- search engine picker
+
+    /**
+     * Search engine picker while you type in the address bar. Tap an engine to search with it this
+     * once (or, before you've typed anything, to pick it for this search); long-press to make it the default.
+     * Plain text chips on purpose: loading the engines' logos would contact every one of them each time.
+     */
+    private fun showEngines() {
+        searchWith = null
+        renderEngines()
+        quickSearch.isVisible = true
+        quickSearch.scrollTo(0, 0)
+        layoutForChrome()
+    }
+
+    private fun hideEngines() {
+        searchWith = null
+        urlBar.hint = "Search or enter address"
+        if (quickSearch.isVisible) { quickSearch.isVisible = false; layoutForChrome() }
+    }
+
+    private fun renderEngines() {
+        val private = current?.private == true
+        val c = { id: Int -> ContextCompat.getColor(this, id) }
+        val fg = if (private) Color.WHITE else c(R.color.palisade_on)
+        val muted = if (private) 0xB3FFFFFF.toInt() else c(R.color.palisade_muted)
+        val field = if (private) c(R.color.palisade_private_field) else c(R.color.palisade_field)
+        val default = Search.engine(app.prefs)
+        val picked = searchWith ?: default
+        quickSearchRow.removeAllViews()
+        quickSearchRow.addView(TextView(this).apply {
+            text = "Search with"
+            textSize = 13f
+            setTextColor(muted)
+            setPadding(0, 0, dp(4), 0)
+        })
+        Search.engines.keys.forEach { name ->
+            val on = name == picked
+            quickSearchRow.addView(TextView(this).apply {
+                text = if (name == default) "$name ★" else name
+                contentDescription = if (name == default) "$name, your default" else name
+                textSize = 13f
+                typeface = if (on) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+                setTextColor(fg)
+                gravity = Gravity.CENTER
+                setPadding(dp(12), 0, dp(12), 0)
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(16).toFloat()
+                    setColor(field)
+                    if (on) setStroke(dp(2), c(R.color.palisade_accent))
+                }
+                foreground = android.graphics.drawable.RippleDrawable(
+                    ColorStateList.valueOf(0x33000000), null, GradientDrawable().apply { cornerRadius = dp(16).toFloat(); setColor(Color.BLACK) })
+                setOnClickListener { pickEngine(name) }
+                setOnLongClickListener {
+                    app.prefs.edit().putString("engine", name).apply()
+                    searchWith = null
+                    toast("$name is now your default search engine")
+                    renderEngines()
+                    true
+                }
+            }, LinearLayout.LayoutParams(-2, dp(32)).apply { marginStart = dp(6) })
+        }
+    }
+
+    private fun pickEngine(name: String) {
+        val typed = urlBar.text.toString().trim()
+        if (typed.isEmpty() || typed == urlOnFocus) {
+            // Nothing typed yet: this engine is used when you press Go.
+            searchWith = name
+            urlBar.setText("", false)
+            urlBar.hint = "Search with $name"
+            renderEngines()
+        } else load(Search.search(name, typed))
     }
 
     // ---------------------------------------------------------------- find in page
@@ -825,7 +919,7 @@ class BrowserActivity : BaseActivity() {
 
     private fun go(input: String) {
         if (input.isBlank()) return
-        load(Search.toUrl(app.prefs, input))
+        load(Search.toUrl(app.prefs, input, searchWith ?: Search.engine(app.prefs)))
     }
 
     private fun load(url: String) {
@@ -975,12 +1069,6 @@ class BrowserActivity : BaseActivity() {
         }
         sheetRow(sheet, box, R.drawable.ic_settings, "Ad blocking settings") { openUBlock() }
         sheet.show()
-    }
-
-    private fun blockingStatus() = when {
-        app.uBlock != null -> "Ads and trackers are blocked by uBlock Origin"
-        app.uBlockError != null -> "Ad blocking isn't running. Tap the shield for details."
-        else -> "Ad blocking is starting…"
     }
 
     // ---- sheet building blocks
@@ -1148,7 +1236,7 @@ class BrowserActivity : BaseActivity() {
     }
 
     /**
-     * Takes a small picture of the page in the current tab for its card in the tab switcher (like Brave),
+     * Takes a small picture of the page in the current tab for its card in the tab switcher,
      * then runs [then]. Waits at most a moment, so the switcher never feels slow.
      */
     private fun captureThumb(then: () -> Unit) {

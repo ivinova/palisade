@@ -54,8 +54,9 @@ Requires Android 10 or newer.
 **Browsing**
 - Tabs, with a grid tab switcher. Swipe the address bar left or right to change tabs.
 - A start page with your bookmarks as tiles.
-- Search from the address bar with DuckDuckGo, Google, Brave, Startpage or Bing, plus suggestions from your
-  bookmarks and history.
+- Search from the address bar with DuckDuckGo, Google, Brave Search, Startpage or Bing, plus suggestions from your
+  bookmarks and history. While you type, tap another engine to search with it once, or long-press it to make
+  it your default.
 - Pull down to refresh, find in page, and a desktop-site toggle.
 - The address bar can sit at the top or the bottom, and the toolbar can hide while you scroll.
 - History, bookmarks and downloads. Downloads are saved to the phone's Downloads folder.

@@ -141,7 +141,7 @@ class TabSwitcher(
         styleSegment(privateBtn, private)
         val fg = if (private) Color.WHITE else color(R.color.palisade_on)
         closeAll.setTextColor(fg)
-        // Like Brave: "Done" is the main action, so it's bold and in the accent color (white on purple private).
+        // "Done" is the main action, so it's bold and in the accent color (white on purple private).
         done.setTextColor(if (private) Color.WHITE else color(R.color.palisade_accent))
         done.typeface = Typeface.DEFAULT_BOLD
         closeAll.visibility = if (shown.isEmpty()) View.INVISIBLE else View.VISIBLE

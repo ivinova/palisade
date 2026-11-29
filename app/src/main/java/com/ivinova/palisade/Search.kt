@@ -19,8 +19,8 @@ object Search {
     private val ipv4 = Regex("""^\d{1,3}(\.\d{1,3}){3}$""")
     private val hostChars = Regex("""^[\p{L}0-9.-]+$""")
 
-    /** Turns address-bar input into a URL: either the address itself or a search. */
-    fun toUrl(p: SharedPreferences, input: String): String {
+    /** Turns address-bar input into a URL: either the address itself or a search with [engine]. */
+    fun toUrl(p: SharedPreferences, input: String, engine: String = engine(p)): String {
         val t = input.trim()
         val lower = t.lowercase()
         if (schemes.any { lower.startsWith(it) }) return t
@@ -29,8 +29,12 @@ object Search {
             if (host == "localhost" || ipv4.matches(host)) return "http://$t"
             if (host.contains('.') && !host.startsWith('.') && !host.endsWith('.') && hostChars.matches(host)) return "https://$t"
         }
-        return engines.getValue(engine(p)).replace("%s", URLEncoder.encode(t, "UTF-8"))
+        return search(engine, t)
     }
+
+    /** Always a search, even if [query] looks like an address (the engine picker asked for this engine). */
+    fun search(engine: String, query: String): String =
+        (engines[engine] ?: engines.getValue("DuckDuckGo")).replace("%s", URLEncoder.encode(query.trim(), "UTF-8"))
 
     /** Pulls the first http(s) link out of shared text, if any. */
     fun extractUrl(text: String): String? = Regex("""https?://\S+""").find(text)?.value

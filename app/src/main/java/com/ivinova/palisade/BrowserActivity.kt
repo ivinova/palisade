@@ -6,7 +6,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import android.content.res.ColorStateList
@@ -1135,13 +1137,44 @@ class BrowserActivity : BaseActivity() {
         toast("Copied")
     }
 
-    private fun showTabs() {
+    private fun showTabs() = captureThumb {
         TabSwitcher(this, tabs = { tabs }, current = { current },
             onSelect = { select(it) },
             onClose = { closeTab(it) },
             onNew = { private -> if (private) openPrivateTab(null) else newTab(null, false) },
             unlockPrivate = { then -> unlockThen(action = then) },
+            icons = home.icons,
         ).show()
+    }
+
+    /**
+     * Takes a small picture of the page in the current tab for its card in the tab switcher (like Brave),
+     * then runs [then]. Waits at most a moment, so the switcher never feels slow.
+     */
+    private fun captureThumb(then: () -> Unit) {
+        val t = current
+        if (t == null || home.view.isVisible || t.url.isEmpty() || t.url == "about:blank") {
+            t?.thumb = null
+            then(); return
+        }
+        var finished = false
+        val finish = { if (!finished) { finished = true; then() } }
+        geckoView.postDelayed({ finish() }, 400)
+        runCatching {
+            geckoView.capturePixels().accept(
+                { bmp -> if (bmp != null) t.thumb = thumbnail(bmp); finish() },
+                { finish() },
+            )
+        }.onFailure { finish() }
+    }
+
+    /** Scales the page down to card size, keeping its top part (where the content starts). */
+    private fun thumbnail(full: Bitmap): Bitmap {
+        val width = 360
+        val scale = width.toFloat() / full.width
+        val keep = minOf(full.height, (width * 0.9f / scale).toInt())
+        val m = Matrix().apply { setScale(scale, scale) }
+        return Bitmap.createBitmap(full, 0, 0, full.width, keep, m, true)
     }
 
     companion object {

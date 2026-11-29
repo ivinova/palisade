@@ -884,7 +884,7 @@ class BrowserActivity : BaseActivity() {
         sheetRow(sheet, box, R.drawable.ic_home, "Home") { load("about:blank") }
         sheetRow(sheet, box, R.drawable.ic_search, "Find in page", pageUrl != null) { showFind() }
         sheetRow(sheet, box, R.drawable.ic_desktop, "Desktop site", trailing = if (t.desktop) "On" else "Off") { toggleDesktop(t) }
-        sheetRow(sheet, box, R.drawable.ic_video, "Save video with VidGrab", pageUrl != null) { saveVideo(pageUrl!!) }
+        if (vidGrabInstalled()) sheetRow(sheet, box, R.drawable.ic_video, "Save video with VidGrab", pageUrl != null) { saveVideo(pageUrl!!) }
         if (tabs.any { it.private }) sheetRow(sheet, box, R.drawable.ic_close, "Close private tabs") { closePrivateTabs() }
         sheetRow(sheet, box, R.drawable.ic_settings, "Settings") { pick.launch(Intent(this, SettingsActivity::class.java)) }
         if (Lock.enabled(app.prefs)) sheetRow(sheet, box, R.drawable.ic_lock, "Lock private tabs") { lockNow() }
@@ -989,6 +989,9 @@ class BrowserActivity : BaseActivity() {
         layoutParams = LinearLayout.LayoutParams(-1, 1).apply { setMargins(0, dp(6), 0, dp(6)) }
     }
 
+    /** VidGrab is a separate video downloader. Its menu entries only show when it is installed. */
+    private fun vidGrabInstalled() = runCatching { packageManager.getPackageInfo(VIDGRAB, 0) }.isSuccess
+
     /** Sends the page to VidGrab, which downloads the video (YouTube, TikTok, Instagram, …). */
     private fun saveVideo(url: String) {
         val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
@@ -998,8 +1001,8 @@ class BrowserActivity : BaseActivity() {
             startActivity(intent)
         } catch (e: Exception) {
             AlertDialog.Builder(this)
-                .setTitle("VidGrab not installed")
-                .setMessage("Offline videos are saved by the VidGrab app. Install it from the repo's Releases → \"VidGrab (latest build)\", then try again.")
+                .setTitle("Couldn't open VidGrab")
+                .setMessage("VidGrab may have been uninstalled. Reinstall it and try again.")
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
         }
@@ -1056,9 +1059,9 @@ class BrowserActivity : BaseActivity() {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), null))
             }
             items += "Download link" to { Downloads.enqueue(this, link, null) }
-            items += "Download video with VidGrab" to { saveVideo(link) }
+            if (vidGrabInstalled()) items += "Download video with VidGrab" to { saveVideo(link) }
         }
-        if (src != null && (el.type == ContentDelegate.ContextElement.TYPE_VIDEO || el.type == ContentDelegate.ContextElement.TYPE_AUDIO)) {
+        if (src != null && vidGrabInstalled() && (el.type == ContentDelegate.ContextElement.TYPE_VIDEO || el.type == ContentDelegate.ContextElement.TYPE_AUDIO)) {
             // blob:/MSE streams can't be fetched outside the page, so hand VidGrab the page instead.
             val target = src.takeIf { it.startsWith("http") } ?: tab.url
             if (target.startsWith("http")) items += "Download video with VidGrab" to { saveVideo(target) }

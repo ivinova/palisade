@@ -7,6 +7,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import android.content.res.ColorStateList
 import android.content.res.Configuration
@@ -539,7 +540,12 @@ class BrowserActivity : BaseActivity() {
         urlBar.setTextColor(fg)
         urlBar.setHintTextColor(if (t.private) 0xB3FFFFFF.toInt() else c(R.color.palisade_muted))
         tabsBtn.setTextColor(fg)
-        tabsBtn.backgroundTintList = ColorStateList.valueOf(fg)
+        // Like Brave: an outlined rounded square with the number of tabs inside. Drawn here rather than tinted,
+        // because tinting the outline drawable filled it in and hid the number.
+        tabsBtn.background = GradientDrawable().apply {
+            cornerRadius = dp(5).toFloat()
+            setStroke(dp(2), fg)
+        }
         navButtons.forEach { it.imageTintList = ColorStateList.valueOf(fg) }
         reloadBtn.imageTintList = ColorStateList.valueOf(fg)
         findButtons.forEach { it.imageTintList = ColorStateList.valueOf(fg) }
@@ -547,8 +553,9 @@ class BrowserActivity : BaseActivity() {
         findText.setTextColor(fg)
         findText.setHintTextColor(if (t.private) 0xB3FFFFFF.toInt() else c(R.color.palisade_muted))
         findCount.setTextColor(if (t.private) 0xB3FFFFFF.toInt() else c(R.color.palisade_muted))
-        shieldBtn.setImageResource(if (t.private) R.drawable.ic_private else R.drawable.ic_shield)
-        shieldBtn.imageTintList = ColorStateList.valueOf(if (t.private) Color.WHITE else c(R.color.palisade_accent))
+        // The Palisade logo in its own colors; in private tabs the private icon in white.
+        shieldBtn.setImageResource(if (t.private) R.drawable.ic_private else R.drawable.ic_logo_mark)
+        shieldBtn.imageTintList = if (t.private) ColorStateList.valueOf(Color.WHITE) else null
         window.statusBarColor = surface
         window.navigationBarColor = surface
         WindowCompat.getInsetsController(window, window.decorView).apply {

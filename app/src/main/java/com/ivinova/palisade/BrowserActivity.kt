@@ -580,7 +580,7 @@ class BrowserActivity : BaseActivity() {
 
     /** Puts the toolbar at the bottom or top (Settings → Appearance), and at the top on YouTube. */
     private fun applyToolbarPosition() {
-        bottomBar = app.prefs.getBoolean("toolbar_bottom", true) && !hasOwnBottomBar(current?.url)
+        bottomBar = app.prefs.getBoolean("toolbar_bottom", false) && !hasOwnBottomBar(current?.url)
         autoHide = app.prefs.getBoolean("toolbar_autohide", true)
         val key = "$bottomBar/$autoHide"
         if (key == layoutKey) return

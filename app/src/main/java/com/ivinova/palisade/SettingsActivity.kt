@@ -47,10 +47,10 @@ class SettingsActivity : BaseActivity() {
         }
 
         header("Appearance")
-        switch("Address bar at the bottom", "Easier to reach with one hand", p.getBoolean("toolbar_bottom", true)) {
+        switch("Address bar at the bottom", "Easier to reach with one hand", p.getBoolean("toolbar_bottom", false)) {
             p.edit().putBoolean("toolbar_bottom", it).apply(); render()
         }
-        if (p.getBoolean("toolbar_bottom", true)) {
+        if (p.getBoolean("toolbar_bottom", false)) {
             switch("Hide toolbar while scrolling", "Scroll up to bring it back", p.getBoolean("toolbar_autohide", true)) {
                 p.edit().putBoolean("toolbar_autohide", it).apply()
             }

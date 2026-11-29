@@ -85,16 +85,16 @@ What the app connects to:
 
 ## Building
 
-You need JDK 17 or newer and the Android SDK (compile SDK 35).
+You need JDK 17 or newer and the Android SDK (compile SDK 37).
 
 ```sh
 ./gradlew collectReleaseApks
 ```
 
 The APKs are written to `dist/`. uBlock Origin and SponsorBlock are downloaded from addons.mozilla.org during the
-build and bundled into the APK, so every build ships their latest release. The GeckoView version follows the
-newest release in the 140 line (`gradle/libs.versions.toml`).
-
+build and bundled into the APK, so every build ships their latest release. GeckoView works the same way: every
+build uses Mozilla's newest GeckoView release, so engine security fixes reach Palisade with the next build
+(`gradle/libs.versions.toml`).
 Without a release key (see [Signing](#signing)), release builds are signed with the debug key. That's fine for
 trying a build, but such a build can't update a Palisade installed from the releases.
 

@@ -10,9 +10,7 @@ import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import android.text.InputType
 import android.util.Log
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -28,7 +26,7 @@ import kotlin.concurrent.thread
  *
  * CI sets the versionCode to the workflow run number and uploads a small JSON file with that number
  * next to the APKs, so "newer" means a higher run number. Only builds from main count (see [RELEASE_BRANCH]).
- * While the repo is private, downloads need a read-only GitHub token (see [Token]). Once it's public, none is needed.
+ * The repo is public, so no GitHub account or token is involved.
  *
  * @param releaseTag   the GitHub release the app is published to
  * @param versionAsset the JSON file in that release holding {"versionCode": N}
@@ -82,6 +80,8 @@ class AppUpdater(
     /** Checks for a newer build and offers to install it. [manual]: also says "up to date" and shows errors. */
     fun check(a: Activity, manual: Boolean = true) {
         if (manual) toast(a, "Checking for updates…")
+        // Older builds could store a GitHub token here; it's no longer used, so don't keep it around.
+        a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("gh_token").apply()
         thread {
             val result = runCatching { latest(a) }
             a.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_LAST, System.currentTimeMillis()).apply()
@@ -96,36 +96,10 @@ class AppUpdater(
                     if (manual) AlertDialog.Builder(a).setTitle("Couldn't check for updates")
                         .setMessage(e.message ?: e.toString())
                         .setPositiveButton(android.R.string.ok, null)
-                        .setNeutralButton("GitHub token…") { _, _ -> tokenDialog(a) }
                         .show()
                 }
             }
         }
-    }
-
-    /** Lets you paste, change or remove the GitHub token. */
-    fun tokenDialog(a: Activity) {
-        val dp = a.resources.displayMetrics.density
-        val input = EditText(a).apply {
-            hint = "github_pat_…"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-            isSingleLine = true
-            setText(Token.local(a))
-        }
-        val box = LinearLayout(a).apply {
-            setPadding((20 * dp).toInt(), (8 * dp).toInt(), (20 * dp).toInt(), 0)
-            addView(input, LinearLayout.LayoutParams(-1, -2))
-        }
-        AlertDialog.Builder(a)
-            .setTitle("GitHub access token")
-            .setMessage("Only needed while the repo is private. On GitHub: Settings → Developer settings → " +
-                "Fine-grained tokens (or github.com/settings/personal-access-tokens/new). Only ivinova/palisade, " +
-                "Contents: Read-only. Stored only on this phone.")
-            .setView(box)
-            .setPositiveButton("Save") { _, _ -> Token.set(a, input.text.toString()); toast(a, "Saved") }
-            .setNeutralButton("Remove") { _, _ -> Token.set(a, ""); toast(a, "Removed") }
-            .setNegativeButton("Cancel", null)
-            .show()
     }
 
     private fun offer(a: Activity, rel: Release, have: Long) {
@@ -192,16 +166,11 @@ class AppUpdater(
     // ---------------------------------------------------------------- network
 
     private fun latest(ctx: Context): Release {
-        val token = Token.find(ctx)
-        val conn = open(REPO_API + releaseTag, token, "application/vnd.github+json")
+        val conn = open(REPO_API + releaseTag, "application/vnd.github+json")
         when (conn.responseCode) {
             200 -> {}
-            401 -> throw IllegalStateException("GitHub rejected the access token (expired or mistyped). Tap \"GitHub token…\" to set a new one.")
-            403 -> throw IllegalStateException("GitHub refused the request (rate limit, or the token has no access). Try again later or check the token.")
-            404 -> throw IllegalStateException(
-                if (token.isEmpty()) "The repo is private, so updates need a GitHub access token. Tap \"GitHub token…\" to add one."
-                else "The token can't see the repo's releases. It needs access to ivinova/palisade with Contents: Read-only."
-            )
+            403, 429 -> throw IllegalStateException("GitHub is limiting requests from your network right now. Try again in an hour.")
+            404 -> throw IllegalStateException("No release found on GitHub. Try again later.")
             else -> throw IllegalStateException("GitHub answered ${conn.responseCode} ${conn.responseMessage}")
         }
         val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
@@ -210,7 +179,7 @@ class AppUpdater(
 
         val versionFile = byName[versionAsset]
             ?: throw IllegalStateException("The latest release doesn't have version info yet. Wait for the next build to finish.")
-        val version = fetchConn(versionFile.getString("url"), token).inputStream.bufferedReader()
+        val version = fetchConn(versionFile.getString("url")).inputStream.bufferedReader()
             .use { JSONObject(it.readText()) }
         // Only builds from main are releases. CI no longer publishes other branches, but an older run may have.
         val branch = version.optString("branch")
@@ -225,7 +194,7 @@ class AppUpdater(
         return Release(versionCode, apk.getString("url"), apk.optLong("size", -1))
     }
 
-    private fun open(url: String, token: String, accept: String): HttpURLConnection =
+    private fun open(url: String, accept: String): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 30_000
@@ -233,15 +202,11 @@ class AppUpdater(
             setRequestProperty("Accept", accept)
             setRequestProperty("User-Agent", "palisade-updater")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
-            if (token.isNotEmpty()) setRequestProperty("Authorization", "Bearer $token")
         }
 
-    /**
-     * Release files are downloaded through the API. GitHub redirects to a signed storage URL, which must be
-     * fetched WITHOUT the token (the storage server rejects requests that carry both).
-     */
-    private fun fetchConn(assetApiUrl: String, token: String): HttpURLConnection {
-        val first = open(assetApiUrl, token, "application/octet-stream")
+    /** Release files are downloaded through the API, which redirects to a signed storage URL. */
+    private fun fetchConn(assetApiUrl: String): HttpURLConnection {
+        val first = open(assetApiUrl, "application/octet-stream")
         return when (first.responseCode) {
             200 -> first
             301, 302, 303, 307, 308 -> {
@@ -257,7 +222,7 @@ class AppUpdater(
     }
 
     private fun download(ctx: Context, assetApiUrl: String, dest: File, progress: (Long, Long) -> Unit) {
-        val conn = fetchConn(assetApiUrl, Token.find(ctx))
+        val conn = fetchConn(assetApiUrl)
         val total = conn.contentLengthLong
         var done = 0L
         var lastReport = 0L
@@ -300,17 +265,6 @@ class AppUpdater(
     }
 
     private fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
-}
-
-/** The GitHub token for downloading from the repo while it's private. Kept only in this app's private storage. */
-object Token {
-    private const val PREFS = "updater"
-    private const val KEY = "gh_token"
-
-    fun local(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, "").orEmpty()
-    fun set(ctx: Context, token: String) =
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, token.trim()).apply()
-    fun find(ctx: Context) = local(ctx)
 }
 
 /** Receives the installer's answer: shows Android's "Update this app?" screen, or reports a failure. */

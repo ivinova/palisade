@@ -94,12 +94,25 @@ class SettingsActivity : BaseActivity() {
         item("uBlock Origin", "Filter lists, my filters, trusted sites") {
             val url = app.uBlockDashboard()
             if (url == null) toast(app.uBlockError ?: "uBlock Origin is still starting…")
-            else { setResult(RESULT_OK, Intent().putExtra(LibraryActivity.EXTRA_URL, url).putExtra(LibraryActivity.EXTRA_NEW_TAB, true)); finish() }
+            else openInTab(url)
         }
-        item("SponsorBlock", "Skip sponsors, intros & self-promo on YouTube") {
+
+        header("YouTube")
+        item("SponsorBlock", "Skip sponsors, intros & self-promo") {
             val url = app.sponsorBlockOptions()
             if (url == null) toast(app.sponsorBlockError ?: "SponsorBlock is still starting…")
-            else { setResult(RESULT_OK, Intent().putExtra(LibraryActivity.EXTRA_URL, url).putExtra(LibraryActivity.EXTRA_NEW_TAB, true)); finish() }
+            else openInTab(url)
+        }
+        val unhookOn = p.getBoolean("unhook", false)
+        switch("Unhook", "Hide recommendations, Shorts, comments & other distractions. Installed from addons.mozilla.org", unhookOn) {
+            app.setUnhook(it); render()
+        }
+        if (unhookOn) {
+            item("Unhook options", "Choose what to hide") {
+                app.unhookOptions { url ->
+                    if (url == null) toast(app.unhookError ?: "Unhook is still starting…") else openInTab(url)
+                }
+            }
         }
 
         header("Updates")
@@ -122,6 +135,11 @@ class SettingsActivity : BaseActivity() {
                 toast("Cleared")
             }
         }
+    }
+
+    private fun openInTab(url: String) {
+        setResult(RESULT_OK, Intent().putExtra(LibraryActivity.EXTRA_URL, url).putExtra(LibraryActivity.EXTRA_NEW_TAB, true))
+        finish()
     }
 
     // ---- password dialogs

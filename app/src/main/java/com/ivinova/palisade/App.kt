@@ -41,6 +41,10 @@ class App : Application(), DefaultLifecycleObserver {
         const val UBLOCK_AMO = "https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi"
         const val SPONSORBLOCK_ID = "sponsorBlocker@ajay.app"
         const val SPONSORBLOCK_AMO = "https://addons.mozilla.org/firefox/downloads/latest/sponsorblock/latest.xpi"
+        // Unhook's licence forbids redistribution, so it's never bundled: it's installed from AMO only
+        // when the user switches it on in Settings → YouTube.
+        const val UNHOOK_ID = "myallychou@gmail.com"
+        const val UNHOOK_AMO = "https://addons.mozilla.org/firefox/downloads/latest/youtube-recommended-videos/latest.xpi"
     }
 
     lateinit var prefs: SharedPreferences
@@ -53,6 +57,9 @@ class App : Application(), DefaultLifecycleObserver {
     var sponsorBlock: WebExtension? = null
     /** Why SponsorBlock isn't running yet, if something went wrong. */
     var sponsorBlockError: String? = null
+    var unhook: WebExtension? = null
+    /** Why Unhook isn't running yet (still installing, or the install failed). */
+    var unhookError: String? = null
 
     val tabs = mutableListOf<Tab>()
     var currentIndex = 0
@@ -128,6 +135,7 @@ class App : Application(), DefaultLifecycleObserver {
         ctl.promptDelegate = autoApprove()
         installBgPlay(ctl)
         installSponsorBlock(ctl)
+        if (prefs.getBoolean("unhook", false)) setUnhook(true, ctl)
         ctl.list().accept({ list ->
             val existing = list?.firstOrNull { it.id == UBLOCK_ID }
             if (existing != null && !existing.isBuiltIn) ready(ctl, existing)  // already installed from AMO
@@ -172,6 +180,10 @@ class App : Application(), DefaultLifecycleObserver {
         ctl.ensureBuiltIn("resource://android/assets/extensions/bgplay/", "bgplay@palisade.ivinova").accept({ ext ->
             if (ext != null && !ext.metaData.allowedInPrivateBrowsing) ctl.setAllowedInPrivateBrowsing(ext, true)
         }, { t -> Log.e(TAG, "background play helper failed", t) })
+        // Extra hiding rules for YouTube layouts Unhook misses. Does nothing unless Unhook's switches are on.
+        ctl.ensureBuiltIn("resource://android/assets/extensions/unhookfix/", "unhookfix@palisade.ivinova").accept({ ext ->
+            if (ext != null && !ext.metaData.allowedInPrivateBrowsing) ctl.setAllowedInPrivateBrowsing(ext, true)
+        }, { t -> Log.e(TAG, "Unhook fixes failed", t) })
     }
 
     /** SponsorBlock: skips sponsor segments, intros, self-promo etc. in YouTube videos. Bundled like uBlock. */
@@ -208,6 +220,57 @@ class App : Application(), DefaultLifecycleObserver {
     fun sponsorBlockOptions(): String? {
         val meta = sponsorBlock?.metaData ?: return null
         return meta.optionsPageUrl ?: (meta.baseUrl + "options/options.html")
+    }
+
+    /**
+     * Unhook: hides YouTube recommendations, Shorts, comments etc. Switching it off only disables the
+     * add-on, so its own settings survive switching it back on later.
+     */
+    fun setUnhook(on: Boolean, ctl: WebExtensionController = runtime.webExtensionController) {
+        prefs.edit().putBoolean("unhook", on).apply()
+        ctl.list().accept({ list ->
+            val existing = list?.firstOrNull { it.id == UNHOOK_ID }
+            when {
+                !on -> {
+                    unhook = null
+                    if (existing != null && existing.metaData.enabled)
+                        ctl.disable(existing, WebExtensionController.EnableSource.USER)
+                }
+                existing == null -> {
+                    unhookError = "Installing Unhook from addons.mozilla.org…"
+                    ctl.install(UNHOOK_AMO).accept({ ext ->
+                        if (ext != null) unhookReady(ctl, ext) else unhookError = "Install from addons.mozilla.org returned nothing"
+                    }, { t ->
+                        Log.e(TAG, "Unhook install failed", t)
+                        unhookError = "Couldn't install Unhook: ${t?.message ?: t}"
+                    })
+                }
+                !existing.metaData.enabled -> ctl.enable(existing, WebExtensionController.EnableSource.USER)
+                    .accept({ ext -> unhookReady(ctl, ext ?: existing) }, { t -> Log.e(TAG, "Unhook enable failed", t) })
+                else -> unhookReady(ctl, existing)
+            }
+        }, { t -> Log.e(TAG, "Unhook: listing extensions failed", t) })
+    }
+
+    private fun unhookReady(ctl: WebExtensionController, ext: WebExtension) {
+        unhook = ext
+        unhookError = null
+        if (!ext.metaData.allowedInPrivateBrowsing) {
+            ctl.setAllowedInPrivateBrowsing(ext, true).accept({ e -> if (e != null) unhook = e },
+                { t -> Log.w(TAG, "Unhook private mode", t) })
+        }
+    }
+
+    /**
+     * Unhook has no options page; its toolbar popup holds all the switches, and works fine as a tab.
+     * The add-on object handed back by install/enable can still have an empty baseUrl, so look it up fresh.
+     */
+    fun unhookOptions(done: (String?) -> Unit) {
+        runtime.webExtensionController.list().accept({ list ->
+            val meta = list?.firstOrNull { it.id == UNHOOK_ID && it.metaData.enabled }?.metaData
+            val base = meta?.baseUrl?.takeIf { it.startsWith("moz-extension://") }
+            done(meta?.optionsPageUrl ?: base?.let { it.trimEnd('/') + "/popup.html" })
+        }, { done(null) })
     }
 
     private fun installBuiltIn(ctl: WebExtensionController) {

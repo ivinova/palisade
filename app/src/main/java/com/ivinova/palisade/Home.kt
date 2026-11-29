@@ -140,7 +140,7 @@ class Home(
             setPadding((4 * dp).toInt(), (8 * dp).toInt(), (4 * dp).toInt(), (8 * dp).toInt())
             layoutParams = GridLayout.LayoutParams().apply { width = cell.toInt() }
             isClickable = true
-            setBackgroundResource(android.R.drawable.list_selector_background)
+            setRippleBackground()
             setOnClickListener { onOpen(e) }
             setOnLongClickListener { onLongPress(e); true }
             addView(square, LinearLayout.LayoutParams((56 * dp).toInt(), (56 * dp).toInt()).apply {

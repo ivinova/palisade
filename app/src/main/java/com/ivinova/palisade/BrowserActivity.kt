@@ -846,7 +846,7 @@ class BrowserActivity : BaseActivity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
                 setPadding(0, dp(10), 0, dp(10))
-                setBackgroundResource(android.R.drawable.list_selector_background)
+                setRippleBackground()
                 isEnabled = enabled
                 alpha = if (enabled) 1f else 0.4f
                 setOnClickListener { sheet.dismiss(); action() }
@@ -953,7 +953,7 @@ class BrowserActivity : BaseActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(20), 0, dp(20), 0)
-            setBackgroundResource(android.R.drawable.list_selector_background)
+            setRippleBackground()
             isEnabled = enabled
             alpha = if (enabled) 1f else 0.4f
             setOnClickListener { sheet.dismiss(); action() }

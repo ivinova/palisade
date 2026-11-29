@@ -138,7 +138,9 @@ class TabSwitcher(
         styleSegment(privateBtn, private)
         val fg = if (private) Color.WHITE else color(R.color.palisade_on)
         closeAll.setTextColor(fg)
-        done.setTextColor(fg)
+        // Like Brave: "Done" is the main action, so it's bold and in the accent color (white on purple private).
+        done.setTextColor(if (private) Color.WHITE else color(R.color.palisade_accent))
+        done.typeface = Typeface.DEFAULT_BOLD
         closeAll.visibility = if (shown.isEmpty()) View.INVISIBLE else View.VISIBLE
         emptyText.setTextColor(if (private) 0xB3FFFFFF.toInt() else color(R.color.palisade_muted))
         emptyText.text = if (private) "No private tabs.\nPrivate tabs keep no history, and their cookies are cleared when you close them."
@@ -170,7 +172,7 @@ class TabSwitcher(
         gravity = Gravity.CENTER
         textSize = 15f
         setPadding(px(16), px(12), px(16), px(12))
-        setBackgroundResource(android.R.drawable.list_selector_background)
+        setRippleBackground()
     }
 
     // ---- cards

@@ -7,6 +7,10 @@
 -keep class org.mozilla.gecko.** { *; }
 -dontwarn org.mozilla.**
 
+# GeckoView reads its optional debug config file with SnakeYAML. SnakeYAML's JavaBean support refers to
+# java.beans, which Android doesn't have; GeckoView only parses plain maps, so that code never runs.
+-dontwarn java.beans.**
+
 # App.autoApprove() answers GeckoView's install prompt through a dynamic proxy and reads the
 # prompt's generic return type and constructor at runtime: keep that type information.
 -keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*

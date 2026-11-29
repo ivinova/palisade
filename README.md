@@ -96,7 +96,7 @@ The APKs are written to `dist/`. uBlock Origin and SponsorBlock are downloaded f
 build and bundled into the APK, so every build ships their latest release. GeckoView works the same way: every
 build uses Mozilla's newest GeckoView release, so engine security fixes reach Palisade with the next build
 (`gradle/libs.versions.toml`).
-Without a release key (see [Signing](#signing)), release builds are signed with the debug key. That's fine for
+Without a release key, release builds are signed with the debug key. That's fine for
 trying a build, but such a build can't update a Palisade installed from the releases.
 
 ### Project layout
@@ -114,22 +114,6 @@ gradle/libs.versions.toml                 every library version
 Every push builds on GitHub Actions. Pushes to `main` publish to the **latest** release, which the in-app updater
 reads. Other branches publish to the **preview** prerelease, which the updater never offers. The version number
 is the workflow run number. Pull requests also run Android lint.
-
-### Signing
-
-Release builds are signed with a key that is not in this repository. CI reads it from four repository secrets,
-under Settings → Secrets and variables → Actions:
-
-| Secret | Value |
-|---|---|
-| `PALISADE_KEYSTORE_BASE64` | the keystore file, base64-encoded |
-| `PALISADE_KEYSTORE_PASSWORD` | keystore password |
-| `PALISADE_KEY_ALIAS` | key alias |
-| `PALISADE_KEY_PASSWORD` | key password |
-
-Without them, CI still builds but publishes nothing. To sign locally, set the same variables in your environment,
-plus `PALISADE_KEYSTORE` with the path to the keystore file. Forks need their own key, and an APK signed with a
-different key can't install over this one.
 
 ## Contributing
 

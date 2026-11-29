@@ -29,8 +29,6 @@ class Home(
     private val onSearch: () -> Unit,
     private val onOpen: (Db.Entry) -> Unit,
     private val onLongPress: (Db.Entry) -> Unit,
-    /** One line about ad blocking, e.g. "Ads and trackers blocked by uBlock Origin". */
-    private val status: () -> String,
 ) {
     val view: ScrollView = act.findViewById(R.id.home)
     private val grid: GridLayout = act.findViewById(R.id.homeGrid)
@@ -80,8 +78,9 @@ class Home(
     /** Re-reads the bookmarks (call after they may have changed). */
     fun refresh() {
         items = db.bookmarks(private = private)
-        subtitle.text = if (private) "Private tab: no history is saved, and cookies are cleared when you close it."
-            else status()
+        // Only private tabs get a line under the title; ad blocking speaks for itself (details are behind the shield).
+        subtitle.text = "Private tab: no history is saved, and cookies are cleared when you close it."
+        subtitle.isVisible = private
         grid.removeAllViews()
         items.forEach { grid.addView(tile(it)) }
         label.isVisible = items.isNotEmpty()
@@ -105,7 +104,7 @@ class Home(
     }
 
     /**
-     * A Brave-style tile: the site's own icon on a rounded square, the name underneath. Until the icon
+     * A tile: the site's own icon on a rounded square, the name underneath. Until the icon
      * has loaded (or if the site has none) the square shows the site's first letter in a colour.
      */
     private fun tile(e: Db.Entry): View {

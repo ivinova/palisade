@@ -120,7 +120,6 @@ class SettingsActivity : BaseActivity() {
         switch("Check automatically", "Once a day when Palisade opens", AppUpdater.autoEnabled(this)) {
             AppUpdater.setAutoEnabled(this, it)
         }
-        item("GitHub access token", "Only needed while the repo is private") { Updater.palisade.tokenDialog(this) }
 
         header("Privacy")
         item("Clear history") {

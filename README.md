@@ -1,59 +1,151 @@
-# Palisade
+<p align="center">
+  <img src="docs/logo.svg" width="120" height="120" alt="Palisade logo">
+</p>
 
-A private Android browser. Firefox engine (GeckoView) with **uBlock Origin built in** and an optional **app lock**.
+<h1 align="center">Palisade</h1>
+
+<p align="center">
+  A private browser for Android, built on Firefox's engine, with uBlock Origin and SponsorBlock built in.
+</p>
+
+<p align="center">
+  <a href="https://github.com/ivinova/palisade/releases/tag/latest">Download</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#privacy">Privacy</a> ·
+  <a href="#building">Building</a> ·
+  <a href="#license">License</a>
+</p>
+
+---
+
+Palisade blocks ads and trackers from the first launch, with nothing to set up. It uses
+[GeckoView](https://mozilla.github.io/geckoview/), the engine inside Firefox for Android. It sends no telemetry
+and no crash reports.
 
 ## Install
-Repo → **Releases → "Palisade (latest build)"** → download `palisade-arm64-v8a-release.apk`
-(or `palisade-universal-release.apk` if unsure) → open it and allow "Install unknown apps".
-New builds install over the old one and keep your data. Palisade checks for updates itself
-(Settings → Updates). While this repo is private, that needs a read-only GitHub token (Settings → GitHub access token).
+
+1. Open the **[latest release](https://github.com/ivinova/palisade/releases/tag/latest)** on your phone.
+2. Download `palisade-arm64-v8a-release.apk`. It fits almost every phone from the last few years. If it won't
+   install, use `palisade-universal-release.apk`.
+3. Open the file and allow your browser to install unknown apps when Android asks.
+
+Palisade checks for new builds once a day and installs them in place, keeping your tabs, bookmarks and settings.
+You can turn this off, or check by hand, under **Settings → Updates**.
+
+Requires Android 10 or newer.
 
 ## Features
-- **uBlock Origin** bundled and on from the first launch (shield button 🛡 → its dashboard: filter lists, my filters, trusted sites). Works in private tabs too.
-- **SponsorBlock** bundled and on: automatically skips sponsor segments, intros and self-promotion in YouTube videos (community-submitted). Settings → *SponsorBlock* to choose which segment types to skip.
-- **App lock**: Settings → *Lock with password*. Then unlock with fingerprint/face (optional) or the password.
-  Choose when it locks (immediately … after 1 hour), *Lock now* in the menu, and *Hide in recent apps* to blank the
-  app-switcher preview and block screenshots. Only a salted PBKDF2 hash of the password is stored. Forgot it? Clear the app's data.
-- **Search** from the address bar (DuckDuckGo, Google, Brave, Startpage or Bing) with suggestions from your bookmarks and history.
-- **Bookmarks start page**: new tabs show your bookmarks. **Private bookmarks**: bookmarks added from a private tab only show up in private tabs (start page, Bookmarks, address-bar suggestions); long-press a bookmark to make it private or normal.
-- **Tabs** and **private tabs** (purple bar; no history, cookies wiped when the private tabs close). Normal tabs are restored on restart.
-- **History**, **bookmarks** (★ in the menu), **downloads** (saved to the phone's Downloads folder).
-- Long-press links/images: open in (private) new tab, copy, share, download.
-- Desktop site toggle, full-screen video, file uploads, page dialogs and dropdowns.
-- Can be set as the default browser; Share → Palisade opens links.
-- Hands videos to the separate VidGrab app for offline saving, if it's installed.
 
-## Build
-```
+**Blocking**
+- **uBlock Origin**, on from the first launch and in private tabs too. Open its dashboard from the shield button
+  for filter lists, your own filters and trusted sites. You can allow ads on one site from the menu.
+- **SponsorBlock** skips sponsor segments, intros and self-promotion in YouTube videos. The segments are submitted by
+  the community. Pick which types to skip under **Settings → SponsorBlock**.
+
+**Private tabs**
+- Private tabs keep no history and wipe their cookies when they close. Their toolbar is purple, so you always
+  know which kind of tab you're in.
+- **Lock private tabs** behind a password, with fingerprint or face unlock as an option. Choose how long until they
+  lock again, from immediately to an hour. Only a salted PBKDF2 hash of the password is stored.
+- **Private bookmarks**: bookmarks saved from a private tab only appear in private tabs.
+- Optionally close private tabs as soon as you leave the app, and hide Palisade's preview in the app switcher
+  (this also blocks screenshots).
+
+**Browsing**
+- Tabs, with a grid tab switcher. Swipe the address bar left or right to change tabs.
+- A start page with your bookmarks as tiles.
+- Search from the address bar with DuckDuckGo, Google, Brave, Startpage or Bing, plus suggestions from your
+  bookmarks and history.
+- Pull down to refresh, find in page, and a desktop-site toggle.
+- The address bar can sit at the top or the bottom, and the toolbar can hide while you scroll.
+- History, bookmarks and downloads. Downloads are saved to the phone's Downloads folder.
+- Long-press a link or image to open it in a new or private tab, copy, share or download it.
+- Can be set as your default browser. Sharing a link to Palisade opens it.
+
+**Video**
+- Videos keep playing in the background, with media controls in the notification.
+- Picture-in-picture: a fullscreen video moves into a small floating window when you leave the app.
+
+## Privacy
+
+What Palisade does:
+- Doesn't register GeckoView's crash reporter or telemetry, so neither crash reports nor usage data are sent anywhere.
+- Turns off Safe Browsing, which regularly contacts Google. uBlock Origin's malware lists cover it instead.
+- Uses Enhanced Tracking Protection in strict mode, isolates third-party cookies, and sends the
+  [Global Privacy Control](https://globalprivacycontrol.org/) signal.
+- Never copies its data (history, bookmarks, cookies, password hash) to cloud backup or to another device.
+
+What the app connects to:
+- **The websites you visit.**
+- **api.github.com**, once a day, to check this repo's releases for updates. You can turn this off under
+  Settings → Updates.
+- **uBlock Origin's filter list hosts**, to keep the lists up to date.
+- **SponsorBlock's server**, when you watch a YouTube video, to fetch that video's segments. It's asked by a short
+  hash prefix of the video ID, not the full ID.
+
+## Building
+
+You need JDK 17 or newer and the Android SDK (compile SDK 35).
+
+```sh
 ./gradlew collectReleaseApks
 ```
-The APKs land in `dist/`. Needs JDK 17+ and the Android SDK. uBlock Origin and SponsorBlock are downloaded
-from addons.mozilla.org during the build.
 
-Every push builds on GitHub Actions (*Build APK*). Pushes to `main` publish to the **latest** release, which the
-in-app updater reads; other branches publish to the **preview** prerelease. The version number is the workflow
-run number, so every build counts as newer.
+The APKs are written to `dist/`. uBlock Origin and SponsorBlock are downloaded from addons.mozilla.org during the
+build and bundled into the APK, so every build ships their latest release. The GeckoView version follows the
+newest release in the 140 line (`gradle/libs.versions.toml`).
 
-## Signing
-Release builds are signed with a key that is **not** in this repo. CI reads it from four repository secrets
-(Settings → Secrets and variables → Actions):
+Without a release key (see [Signing](#signing)), release builds are signed with the debug key. That's fine for
+trying a build, but such a build can't update a Palisade installed from the releases.
 
-| Secret | What it is |
+### Project layout
+
+```
+app/src/main/java/com/ivinova/palisade/   the browser
+app/src/main/java/.../update/             in-app updater (GitHub releases)
+app/src/main/assets/extensions/           built-in background-play extension
+gradle/libs.versions.toml                 every library version
+.github/workflows/                        build + publish on push, lint on pull requests
+```
+
+### Continuous integration
+
+Every push builds on GitHub Actions. Pushes to `main` publish to the **latest** release, which the in-app updater
+reads. Other branches publish to the **preview** prerelease, which the updater never offers. The version number
+is the workflow run number. Pull requests also run Android lint.
+
+### Signing
+
+Release builds are signed with a key that is not in this repository. CI reads it from four repository secrets,
+under Settings → Secrets and variables → Actions:
+
+| Secret | Value |
 |---|---|
 | `PALISADE_KEYSTORE_BASE64` | the keystore file, base64-encoded |
 | `PALISADE_KEYSTORE_PASSWORD` | keystore password |
 | `PALISADE_KEY_ALIAS` | key alias |
 | `PALISADE_KEY_PASSWORD` | key password |
 
-Without them CI still builds (with a throwaway debug key) but publishes nothing. Locally, set the same names as
-environment variables, with `PALISADE_KEYSTORE` as the path to the keystore file. Keep a backup of the key: a
-build signed with a different key can't update an installed Palisade.
+Without them, CI still builds but publishes nothing. To sign locally, set the same variables in your environment,
+plus `PALISADE_KEYSTORE` with the path to the keystore file. Forks need their own key, and an APK signed with a
+different key can't install over this one.
 
-## Layout
-```
-app/src/main/java/com/ivinova/palisade/   the browser
-app/src/main/java/.../update/             in-app updater (GitHub releases)
-app/src/main/assets/extensions/           built-in background-play extension
-gradle/libs.versions.toml                 every library version
-.github/workflows/                        build + publish, lint on pull requests
-```
+## Contributing
+
+Bug reports and pull requests are welcome. Please open an issue first for anything larger than a small fix, so we
+can agree on the approach before you put time into it. Lint runs on every pull request.
+
+## Credits
+
+Palisade bundles or builds on:
+- [GeckoView](https://mozilla.github.io/geckoview/) by Mozilla (MPL-2.0)
+- [uBlock Origin](https://github.com/gorhill/uBlock) by Raymond Hill and contributors (GPL-3.0)
+- [SponsorBlock](https://github.com/ajayyy/SponsorBlock) by Ajay Ramachandran and contributors (LGPL-3.0;
+  segment data CC BY-NC-SA 4.0)
+
+Palisade isn't affiliated with or endorsed by Mozilla or any of these projects.
+
+## License
+
+Palisade is free software under the [GNU General Public License v3.0](LICENSE). You may use, study, share and
+change it. If you distribute a modified version, you must make its source available under the same license.

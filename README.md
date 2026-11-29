@@ -25,8 +25,8 @@ and no crash reports.
 ## Install
 
 1. Open the **[latest release](https://github.com/ivinova/palisade/releases/tag/latest)** on your phone.
-2. Download `palisade-arm64-v8a-release.apk`. It fits almost every phone from the last few years. If it won't
-   install, use `palisade-universal-release.apk`.
+2. Download `palisade-arm64-v8a-release.apk`. It fits almost every phone from the last few years. On an older
+   phone where it won't install, use `palisade-armeabi-v7a-release.apk`. `x86_64` is for emulators and Chromebooks.
 3. Open the file and allow your browser to install unknown apps when Android asks.
 
 Palisade checks for new builds once a day and installs them in place, keeping your tabs, bookmarks and settings.

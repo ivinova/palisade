@@ -53,10 +53,9 @@ class AppUpdater(
         /** Called before the updater opens another screen (Android settings / installer). Palisade uses it to skip its app lock. */
         @JvmStatic var leavingHook: (() -> Unit)? = null
 
-        /** Picks "<prefix><abi>-release.apk" for this phone's CPU, else "<prefix>universal-release.apk". */
+        /** Picks "<prefix><abi>-release.apk" for this phone's CPU (most preferred CPU type first). */
         fun byAbi(prefix: String): (Set<String>) -> String? = { names ->
             Build.SUPPORTED_ABIS.map { "$prefix$it-release.apk" }.firstOrNull { it in names }
-                ?: "${prefix}universal-release.apk".takeIf { it in names }
         }
 
         fun installedVersion(ctx: Context): Long {

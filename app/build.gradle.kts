@@ -87,12 +87,13 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
-    // One APK per CPU type plus a universal one; the in-app updater picks the right one.
+    // One APK per CPU type (no universal APK: it held all three and was over 300 MB). The in-app updater
+    // picks the one for the phone it runs on.
     splits.abi {
         isEnable = true
         reset()
         include("arm64-v8a", "armeabi-v7a", "x86_64")
-        isUniversalApk = true
+        isUniversalApk = false
     }
     // Compress the native libraries in the APK. By default they're stored uncompressed (GeckoView's engine
     // alone is ~140 MB), which more than doubles every download from the releases and the in-app updater.

@@ -70,9 +70,11 @@ jobs:
           fi
           notes="$notes
 
-          Pick the **arm64-v8a** APK for almost any modern Android phone (or **universal** if unsure)."
+          Pick the **arm64-v8a** APK for almost any modern Android phone, **armeabi-v7a** for older phones, **x86_64** for emulators and Chromebooks."
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release edit "$tag" --title "$title" --notes "$notes"
+            # The universal APK is no longer built; remove one left over from older builds.
+            gh release delete-asset "$tag" palisade-universal-release.apk --yes 2>/dev/null || true
           else
             gh release create "$tag" $flags --target "$GITHUB_SHA" --title "$title" --notes "$notes"
           fi

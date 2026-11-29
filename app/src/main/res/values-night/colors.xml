@@ -1,0 +1,9 @@
+<resources>
+    <color name="palisade_accent">#E8604A</color>
+    <color name="palisade_bg">#151413</color>
+    <color name="palisade_surface">#1E1C1A</color>
+    <color name="palisade_field">#2C2926</color>
+    <color name="palisade_on">#EDEAE4</color>
+    <color name="palisade_muted">#A39D93</color>
+    <color name="palisade_divider">#24FFFFFF</color>
+</resources>

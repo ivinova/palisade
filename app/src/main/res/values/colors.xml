@@ -1,0 +1,17 @@
+<resources>
+    <!-- Palisade's palette ("Bone"): warm off-white, near-black ink and a signal-red accent. -->
+    <color name="palisade_accent">#D9442B</color>
+    <color name="palisade_accent_dark">#B33620</color>
+    <color name="palisade_bg">#F1EEE8</color>
+    <color name="palisade_surface">#FAF8F4</color>
+    <color name="palisade_field">#E6E1D8</color>
+    <color name="palisade_on">#1E1E1E</color>
+    <color name="palisade_muted">#6E6960</color>
+    <color name="palisade_divider">#1F000000</color>
+    <!-- Private tabs: deep purple, the same in light and dark mode. -->
+    <color name="palisade_private_bg">#1E1533</color>
+    <color name="palisade_private_surface">#2B1E4A</color>
+    <color name="palisade_private_field">#3D2C66</color>
+    <!-- Launcher icon -->
+    <color name="palisade_icon_bg">#EDEAE4</color>
+</resources>

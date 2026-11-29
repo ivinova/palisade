@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon as used inside the app (lock screen, toolbar): P stake on a bone rounded square. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#EDEAE4"
+        android:pathData="M24,0h52a24,24 0,0 1,24 24v52a24,24 0,0 1,-24 24h-52a24,24 0,0 1,-24 -24v-52a24,24 0,0 1,24 -24z" />
+    <path android:fillColor="#1E1E1E" android:pathData="M31,80 V33.3 L38,20 L45,33.3 V80 Z" />
+    <path android:strokeColor="#D9442B" android:strokeWidth="9" android:strokeLineCap="butt"
+        android:pathData="M45,33 H55 A14,14 0 0 1 55,61 H45" />
+</vector>

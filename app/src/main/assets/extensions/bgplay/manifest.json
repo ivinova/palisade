@@ -1,0 +1,15 @@
+{
+  "manifest_version": 2,
+  "name": "Palisade background play",
+  "version": "1.0",
+  "description": "Keeps video sites playing when Palisade is in the background.",
+  "browser_specific_settings": { "gecko": { "id": "bgplay@palisade.ivinova" } },
+  "content_scripts": [
+    {
+      "matches": ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*", "*://*.vimeo.com/*"],
+      "js": ["bgplay.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}

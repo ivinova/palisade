@@ -94,6 +94,10 @@ android {
         include("arm64-v8a", "armeabi-v7a", "x86_64")
         isUniversalApk = true
     }
+    // Compress the native libraries in the APK. By default they're stored uncompressed (GeckoView's engine
+    // alone is ~140 MB), which more than doubles every download from the releases and the in-app updater.
+    // The trade-off: Android unpacks them once at install, so installing takes a few seconds longer.
+    packaging { jniLibs { useLegacyPackaging = true } }
     sourceSets["main"].assets.srcDir(ublockDir)
     sourceSets["main"].assets.srcDir(sponsorBlockDir)
     lint {

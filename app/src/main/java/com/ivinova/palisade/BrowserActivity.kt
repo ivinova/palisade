@@ -82,6 +82,12 @@ class BrowserActivity : BaseActivity() {
     private var chromeHidden = false
     private var lastScrollY = 0
     private var chromeHeight = 0
+    /** The button row, and the bar along the bottom it moves into when the address bar is at the top. */
+    private lateinit var navbar: View
+    private lateinit var bottomNav: FrameLayout
+    private var bottomNavHeight = 0
+    /** Address bar at the top, buttons at the bottom (the default, like Brave). */
+    private var splitBar = false
     private var layoutKey = ""
 
     private val prompts = Prompts(this)
@@ -150,6 +156,8 @@ class BrowserActivity : BaseActivity() {
         progress = findViewById(R.id.progress)
         toolbar = findViewById(R.id.toolbar)
         chrome = findViewById(R.id.chrome)
+        navbar = findViewById(R.id.navbar)
+        bottomNav = findViewById(R.id.bottomNav)
         content = findViewById(R.id.content)
         urlBox = findViewById(R.id.urlBox)
         tabsBtn = findViewById(R.id.tabs)
@@ -182,6 +190,9 @@ class BrowserActivity : BaseActivity() {
             onOpen = { load(it.url) }, onLongPress = { bookmarkOptions(it) }, status = { blockingStatus() })
         chrome.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
             if (bottom - top != chromeHeight) { chromeHeight = bottom - top; chrome.post { layoutForChrome() } }
+        }
+        bottomNav.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            if (bottom - top != bottomNavHeight) { bottomNavHeight = bottom - top; bottomNav.post { layoutForChrome() } }
         }
         onBackPressedDispatcher.addCallback(this) { handleBack() }
 
@@ -523,6 +534,7 @@ class BrowserActivity : BaseActivity() {
         val surface = if (t.private) c(R.color.palisade_private_surface) else c(R.color.palisade_surface)
         val fg = if (t.private) Color.WHITE else c(R.color.palisade_on)
         chrome.setBackgroundColor(surface)
+        bottomNav.setBackgroundColor(surface)
         urlBox.background.mutate().setTint(if (t.private) c(R.color.palisade_private_field) else c(R.color.palisade_field))
         urlBar.setTextColor(fg)
         urlBar.setHintTextColor(if (t.private) 0xB3FFFFFF.toInt() else c(R.color.palisade_muted))
@@ -571,28 +583,43 @@ class BrowserActivity : BaseActivity() {
 
     /**
      * YouTube's mobile site has its own menu bar along the bottom, which would sit right on top of ours.
-     * On YouTube the toolbar moves to the top instead.
+     * On YouTube the whole toolbar, buttons included, moves to the top instead.
      */
     private fun hasOwnBottomBar(url: String?): Boolean {
         val host = url?.let { Uri.parse(it).host } ?: return false
         return host == "youtube.com" || host.endsWith(".youtube.com")
     }
 
-    /** Puts the toolbar at the bottom or top (Settings → Appearance), and at the top on YouTube. */
+    /**
+     * Places the toolbar (Settings → Appearance):
+     * - default: address bar at the top, buttons in their own bar along the bottom, like Brave;
+     * - "Address bar at the bottom": both at the bottom;
+     * - on YouTube: both at the top, clear of YouTube's own bottom bar.
+     */
     private fun applyToolbarPosition() {
-        bottomBar = app.prefs.getBoolean("toolbar_bottom", false) && !hasOwnBottomBar(current?.url)
+        val youtube = hasOwnBottomBar(current?.url)
+        bottomBar = app.prefs.getBoolean("toolbar_bottom", false) && !youtube
+        splitBar = !bottomBar && !youtube
         autoHide = app.prefs.getBoolean("toolbar_autohide", true)
-        val key = "$bottomBar/$autoHide"
+        val key = "$bottomBar/$splitBar/$autoHide"
         if (key == layoutKey) return
         layoutKey = key
         (chrome.layoutParams as FrameLayout.LayoutParams).gravity = if (bottomBar) Gravity.BOTTOM else Gravity.TOP
-        // The progress bar sits on the edge next to the page.
+        // Rebuild the toolbar's rows. The find bar stays in place; the progress bar sits on the edge next to the page.
         chrome.removeView(progress)
-        chrome.addView(progress, if (bottomBar) 0 else chrome.childCount)
-        // With the toolbar at the top, the address row comes first.
         chrome.removeView(toolbar)
-        chrome.addView(toolbar, if (bottomBar) 1 else 0)
+        (navbar.parent as? ViewGroup)?.removeView(navbar)
+        if (bottomBar) {
+            chrome.addView(progress, 0)
+            chrome.addView(toolbar, 1)
+            chrome.addView(navbar)
+        } else {
+            chrome.addView(toolbar, 0)
+            if (splitBar) bottomNav.addView(navbar) else chrome.addView(navbar)
+            chrome.addView(progress)
+        }
         chrome.requestLayout()
+        updateBottomNav()
         chromeHidden = false
         chrome.animate().cancel()
         chrome.translationY = 0f
@@ -605,11 +632,26 @@ class BrowserActivity : BaseActivity() {
         val floating = bottomBar && autoHide
         val lp = content.layoutParams as FrameLayout.LayoutParams
         lp.topMargin = if (bottomBar || fullScreen) 0 else h
-        lp.bottomMargin = if (bottomBar && !floating && !fullScreen) h else 0
+        lp.bottomMargin = when {
+            fullScreen -> 0
+            bottomBar -> if (floating) 0 else h
+            bottomNav.isVisible -> bottomNavHeight
+            else -> 0
+        }
         content.layoutParams = lp
         geckoView.setDynamicToolbarMaxHeight(if (floating) h else 0)
         home.setBottomInset(if (floating) h else 0)
         updateClipping()
+    }
+
+    /**
+     * Shows the bottom button bar in the default layout. It steps aside while you type in the address bar or
+     * the find bar (so it doesn't ride up on top of the keyboard) and in fullscreen video.
+     */
+    private fun updateBottomNav() {
+        val show = splitBar && !fullScreen && !urlBar.hasFocus() && !findBar.isVisible
+        if (bottomNav.isVisible != show) bottomNav.isVisible = show
+        layoutForChrome()
     }
 
     /** Tells Gecko how much of the page the bottom toolbar covers right now. */
@@ -663,6 +705,7 @@ class BrowserActivity : BaseActivity() {
             if (id == EditorInfo.IME_ACTION_GO || ev?.keyCode == KeyEvent.KEYCODE_ENTER) { go(urlBar.text.toString()); true } else false
         }
         urlBar.setOnFocusChangeListener { _, has ->
+            updateBottomNav()
             if (has) {
                 showChrome()
                 urlBar.setText(current?.url?.takeIf { it != "about:blank" } ?: "", false)
@@ -691,6 +734,7 @@ class BrowserActivity : BaseActivity() {
         showChrome()
         toolbar.isVisible = false
         findBar.isVisible = true
+        updateBottomNav()
         findText.setText("")
         findCount.text = ""
         findText.requestFocus()
@@ -715,6 +759,7 @@ class BrowserActivity : BaseActivity() {
         findText.clearFocus()
         findBar.isVisible = false
         toolbar.isVisible = true
+        updateBottomNav()
     }
 
     // ---------------------------------------------------------------- swipe the address bar to switch tabs
@@ -787,7 +832,7 @@ class BrowserActivity : BaseActivity() {
         updatePip()
         chrome.isVisible = !on
         if (on) progress.visibility = View.INVISIBLE else updateProgress()
-        layoutForChrome()
+        updateBottomNav()
         val c = WindowCompat.getInsetsController(window, window.decorView)
         if (on) {
             c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE

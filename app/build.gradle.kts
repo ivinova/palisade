@@ -4,12 +4,11 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
 }
 
 // uBlock Origin is downloaded from addons.mozilla.org at build time and bundled as a built-in extension.
 val ublockDir = layout.buildDirectory.dir("generated/ublock").get().asFile
-val fetchUBlock by tasks.registering {
+val fetchUBlock = tasks.register("fetchUBlock") {
     outputs.dir(ublockDir)
     doLast {
         val dir = ublockDir.resolve("extensions/ublock")
@@ -28,7 +27,7 @@ val fetchUBlock by tasks.registering {
 // SponsorBlock (skips sponsor segments on YouTube) is bundled the same way. The build fails if the
 // add-on's ID ever changes, so the app never ships with a SponsorBlock it can't load.
 val sponsorBlockDir = layout.buildDirectory.dir("generated/sponsorblock").get().asFile
-val fetchSponsorBlock by tasks.registering {
+val fetchSponsorBlock = tasks.register("fetchSponsorBlock") {
     outputs.dir(sponsorBlockDir)
     doLast {
         val dir = sponsorBlockDir.resolve("extensions/sponsorblock")
@@ -58,7 +57,8 @@ val keystorePath = providers.environmentVariable("PALISADE_KEYSTORE").orNull
 
 android {
     namespace = "com.ivinova.palisade"
-    compileSdk = 35
+    // GeckoView sets the floor: it requires compiling against at least Android 37.2.
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = "com.ivinova.palisade"
         minSdk = 29
@@ -99,11 +99,9 @@ android {
     // alone is ~140 MB), which more than doubles every download from the releases and the in-app updater.
     // The trade-off: Android unpacks them once at install, so installing takes a few seconds longer.
     packaging { jniLibs { useLegacyPackaging = true } }
-    sourceSets["main"].assets.srcDir(ublockDir)
-    sourceSets["main"].assets.srcDir(sponsorBlockDir)
+    sourceSets["main"].assets.directories += listOf(ublockDir.path, sponsorBlockDir.path)
     lint {
-        // Also write a plain-text report (build/reports/lint-results-*.txt), which the lint workflow prints.
-        textReport = true
+        // AGP always writes a plain-text report (build/reports/lint-results-*.txt), which the lint workflow prints.
         // lifecycle's NullSafeMutableLiveData check crashes lint under Kotlin 2.0 (IncompatibleClassChangeError).
         // Palisade uses no LiveData, so the check has nothing to do.
         disable += "NullSafeMutableLiveData"

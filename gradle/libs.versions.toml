@@ -1,10 +1,13 @@
 # Every library and plugin version, in one place.
 
 [versions]
-agp = "8.7.3"
-kotlin = "2.0.21"
-# A range on purpose: every build picks up GeckoView security fixes within the 140 line.
-geckoview = "[140.0,141.0)"
+agp = "9.5.3"
+kotlin = "2.4.21"
+# Open-ended on purpose: every build uses the newest GeckoView release, so engine security fixes ship
+# without touching this file. Mozilla publishes GeckoView only for the current Firefox release (there is
+# no ESR line), so a range capped at one major version stops getting fixes within weeks. When a new major
+# needs a newer Android toolchain, the build fails loudly instead of quietly shipping an old engine.
+geckoview = "[161.0,)"
 
 [libraries]
 androidx-activity-ktx = "androidx.activity:activity-ktx:1.9.3"

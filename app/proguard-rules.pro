@@ -7,10 +7,17 @@
 -keep class org.mozilla.gecko.** { *; }
 -dontwarn org.mozilla.**
 
-# GeckoView reads its optional debug config file with SnakeYAML. SnakeYAML's JavaBean support refers to
-# java.beans, which Android doesn't have; GeckoView only parses plain maps, so that code never runs.
+# GeckoView reads its config file (App.enginePrefsFile()) with SnakeYAML. Keep SnakeYAML in its own packages:
+# moved out of them, its class setup reads a null Package and Palisade crashes at startup.
+# Its JavaBean support refers to java.beans, which Android doesn't have; GeckoView only parses plain maps,
+# so that code never runs.
+-keep class org.yaml.snakeyaml.** { *; }
 -dontwarn java.beans.**
 
 # App.autoApprove() answers GeckoView's install prompt through a dynamic proxy and reads the
 # prompt's generic return type and constructor at runtime: keep that type information.
 -keepattributes Signature,InnerClasses,EnclosingMethod,*Annotation*
+
+# Google's FIDO library (passkeys) is left out of the build (app/build.gradle.kts). GeckoView's passkey
+# code still refers to it, but it never runs: App.enginePrefsFile() turns the passkey API off.
+-dontwarn com.google.android.gms.**

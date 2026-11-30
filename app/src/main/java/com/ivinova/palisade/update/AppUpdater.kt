@@ -24,8 +24,8 @@ import kotlin.concurrent.thread
 /**
  * In-app updates from a GitHub release of ivinova/palisade.
  *
- * CI sets the versionCode to the workflow run number and uploads a small JSON file with that number
- * next to the APKs, so "newer" means a higher run number. Only builds from main count (see [RELEASE_BRANCH]).
+ * CI uploads a small JSON file with the build's versionCode and versionName (set in app/build.gradle.kts)
+ * next to the APKs, so "newer" means a higher versionCode. Only builds from main count (see [RELEASE_BRANCH]).
  * The repo is public, so no GitHub account or token is involved.
  *
  * @param releaseTag   the GitHub release the app is published to
@@ -62,12 +62,16 @@ class AppUpdater(
             return if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
         }
 
+        fun installedVersionName(ctx: Context): String =
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: installedVersion(ctx).toString()
+
         fun autoEnabled(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_AUTO, true)
         fun setAutoEnabled(ctx: Context, on: Boolean) =
             ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_AUTO, on).apply()
     }
 
-    class Release(val versionCode: Long, val apkUrl: String, val size: Long)
+    /** [versionName] is empty for builds published before versions were set by hand. */
+    class Release(val versionCode: Long, val versionName: String, val apkUrl: String, val size: Long)
 
     /** Quiet check (at most about once a day); only speaks up when there's an update. */
     fun autoCheck(a: Activity) {
@@ -89,8 +93,8 @@ class AppUpdater(
                 if (a.isFinishing || a.isDestroyed) return@runOnUiThread
                 val have = installedVersion(a)
                 result.onSuccess { rel ->
-                    if (rel.versionCode > have) offer(a, rel, have)
-                    else if (manual) toast(a, "$appName is up to date (build $have)")
+                    if (rel.versionCode > have) offer(a, rel)
+                    else if (manual) toast(a, "$appName is up to date (version ${installedVersionName(a)})")
                 }.onFailure { e ->
                     Log.w(TAG, "update check failed", e)
                     if (manual) AlertDialog.Builder(a).setTitle("Couldn't check for updates")
@@ -102,11 +106,11 @@ class AppUpdater(
         }
     }
 
-    private fun offer(a: Activity, rel: Release, have: Long) {
+    private fun offer(a: Activity, rel: Release) {
         val mb = if (rel.size > 0) " (%.0f MB)".format(rel.size / 1_000_000.0) else ""
         AlertDialog.Builder(a)
             .setTitle("$appName update available")
-            .setMessage("Build ${rel.versionCode} is ready (you have build $have).\n\nDownload$mb and install now? Your data and settings are kept.")
+            .setMessage("Version ${rel.versionName.ifEmpty { rel.versionCode.toString() }} is ready (you have ${installedVersionName(a)}).\n\nDownload$mb and install now? Your data and settings are kept.")
             .setPositiveButton("Update") { _, _ -> startUpdate(a, rel) }
             .setNegativeButton("Later", null)
             .show()
@@ -191,7 +195,7 @@ class AppUpdater(
 
         val apkName = pickApk(byName.keys) ?: throw IllegalStateException("No $appName APK for this phone in the latest release")
         val apk = byName.getValue(apkName)
-        return Release(versionCode, apk.getString("url"), apk.optLong("size", -1))
+        return Release(versionCode, version.optString("versionName"), apk.getString("url"), apk.optLong("size", -1))
     }
 
     private fun open(url: String, accept: String): HttpURLConnection =

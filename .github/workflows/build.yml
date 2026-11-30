@@ -52,7 +52,9 @@ jobs:
       # No workflow artifacts: they count against the account's Actions storage quota, and when that's
       # full, builds fail until GitHub recounts (hours). The APKs go to a release instead, which doesn't count.
 
-      # main → the "latest" release, which the in-app updater reads.
+      # main → a release tagged v<versionName> (app/build.gradle.kts), made only when that version is new.
+      #        Its APKs also go to the rolling "latest" release, which the in-app updater reads.
+      #        A push that keeps the same version is built (as a check) but not published.
       # Other branches → the "preview" prerelease, so a change can be installed before it's merged.
       # The updater never offers preview builds.
       - name: Publish
@@ -60,22 +62,42 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$GITHUB_REF_NAME" = main ]; then
-            tag=latest; title="Palisade (latest build)"; flags="--latest"
-            notes="Built from ${GITHUB_SHA}."
-          else
-            tag=preview; title="Palisade preview"; flags="--prerelease --latest=false"
-            notes="Test build from branch ${GITHUB_REF_NAME} (${GITHUB_SHA}). Not offered by the in-app updater."
-            rm -f dist/version.json
-          fi
-          notes="$notes
+          pick="Pick the **arm64-v8a** APK for almost any modern Android phone, **armeabi-v7a** for older phones, **x86_64** for emulators and Chromebooks."
+          # Creates the release or refreshes its notes, then uploads (replacing) everything in dist/.
+          publish() { # tag, title, notes, create-flags
+            if gh release view "$1" >/dev/null 2>&1; then
+              gh release edit "$1" --title "$2" --notes "$3"
+            else
+              gh release create "$1" $4 --target "$GITHUB_SHA" --title "$2" --notes "$3"
+            fi
+            gh release upload "$1" dist/* --clobber
+          }
 
-          Pick the **arm64-v8a** APK for almost any modern Android phone, **armeabi-v7a** for older phones, **x86_64** for emulators and Chromebooks."
-          if gh release view "$tag" >/dev/null 2>&1; then
-            gh release edit "$tag" --title "$title" --notes "$notes"
-            # The universal APK is no longer built; remove one left over from older builds.
-            gh release delete-asset "$tag" palisade-universal-release.apk --yes 2>/dev/null || true
-          else
-            gh release create "$tag" $flags --target "$GITHUB_SHA" --title "$title" --notes "$notes"
+          if [ "$GITHUB_REF_NAME" != main ]; then
+            rm -f dist/version.json
+            publish preview "Palisade preview"               "Test build from branch ${GITHUB_REF_NAME} (${GITHUB_SHA}). Not offered by the in-app updater.
+
+          $pick" "--prerelease --latest=false"
+            exit 0
           fi
-          gh release upload "$tag" dist/* --clobber
+
+          name=$(jq -r .versionName dist/version.json)
+          code=$(jq -r .versionCode dist/version.json)
+          if gh release view "v$name" >/dev/null 2>&1; then
+            echo "::notice::Version $name is already released, so this build isn't published. To release, raise versionCode and versionName in app/build.gradle.kts."
+            exit 0
+          fi
+          published=$(gh release download latest -p version.json -O - 2>/dev/null | jq -r '.versionCode // 0' || echo 0)
+          if [ "$code" -le "${published:-0}" ]; then
+            echo "::error::versionCode $code isn't higher than the published $published. Raise it in app/build.gradle.kts."
+            exit 1
+          fi
+
+          publish "v$name" "Palisade $name" "Built from ${GITHUB_SHA}.
+
+          $pick" "--latest"
+          publish latest "Palisade (latest build)" "Palisade $name, built from ${GITHUB_SHA}. The in-app updater reads this release.
+
+          $pick" "--latest=false"
+          # The universal APK is no longer built; remove one left over from older builds.
+          gh release delete-asset latest palisade-universal-release.apk --yes 2>/dev/null || true

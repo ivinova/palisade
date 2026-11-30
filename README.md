@@ -99,9 +99,11 @@ You need JDK 17 or newer and the Android SDK (compile SDK 37).
 ```
 
 The APKs are written to `dist/`. uBlock Origin and SponsorBlock are downloaded from addons.mozilla.org during the
-build and bundled into the APK, so every build ships their latest release. GeckoView works the same way: every
-build uses Mozilla's newest GeckoView release, so engine security fixes reach Palisade with the next build
-(`gradle/libs.versions.toml`).
+build and bundled into the APK. Each is pinned to one release and checked against its SHA-256 (top of
+`app/build.gradle.kts`), so a given commit always ships the same add-ons. GeckoView is not pinned: every build uses
+Mozilla's newest GeckoView release, so engine security fixes reach Palisade with the next build
+(`gradle/libs.versions.toml`). Google's FIDO library, which GeckoView would bring in for passkeys, is left out, so
+Palisade contains no Google code.
 Without a release key, release builds are signed with the debug key. That's fine for
 trying a build, but such a build can't update a Palisade installed from the releases.
 
@@ -117,9 +119,11 @@ gradle/libs.versions.toml                 every library version
 
 ### Continuous integration
 
-Every push builds on GitHub Actions. Pushes to `main` publish to the **latest** release, which the in-app updater
-reads. Other branches publish to the **preview** prerelease, which the updater never offers. The version number
-is the workflow run number. Pull requests also run Android lint.
+Every push builds on GitHub Actions. The version is set by hand in `app/build.gradle.kts` (`versionCode` and
+`versionName`). To release, raise both and merge to `main`: CI publishes the build as a release tagged
+`v<versionName>` and also to the **latest** release, which the in-app updater reads. Pushes to `main` that keep the
+same version are built but not published. Other branches publish to the **preview** prerelease, which the updater
+never offers. Pull requests also run Android lint.
 
 ## Contributing
 

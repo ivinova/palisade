@@ -53,6 +53,10 @@ Requires Android 10 or newer.
 
 **Browsing**
 - Tabs, with a grid tab switcher. Swipe the address bar left or right to change tabs.
+- Your tabs reopen as you left them, back/forward history included. Private tabs are never saved. You can turn
+  this off under **Settings → Tabs**.
+- **Password managers** (Bitwarden, 1Password, Proton Pass and others) can fill in logins through Android's autofill.
+  Not in private tabs unless you turn it on under **Settings → Private tabs**.
 - A start page with your bookmarks as tiles.
 - Search from the address bar with DuckDuckGo, Google, Brave Search, Startpage or Bing, plus suggestions from your
   bookmarks and history. While you type, tap another engine to search with it once, or long-press it to make
@@ -62,6 +66,8 @@ Requires Android 10 or newer.
 - History, bookmarks and downloads. Downloads are saved to the phone's Downloads folder.
 - Long-press a link or image to open it in a new or private tab, copy, share or download it.
 - Can be set as your default browser. Sharing a link to Palisade opens it.
+- **Custom Tabs**: links from apps like Gmail open in a Palisade page on top of that app, in the app's colors.
+  Close it to go straight back, or move it into a normal tab with **⋮ → Open in Palisade**.
 
 **Video**
 - Videos keep playing in the background, with media controls in the notification.

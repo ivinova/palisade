@@ -207,21 +207,21 @@ class BrowserActivity : BaseActivity() {
         }
         onBackPressedDispatcher.addCallback(this) { handleBack() }
 
-        if (savedInstanceState == null) {
-            // A fresh launch (you closed Palisade, or opened it again from the launcher): start clean on the
-            // bookmarks page. Tabs can still be in memory if a background video kept the app running.
+        if (savedInstanceState == null && !TabStore.reopen(app.prefs)) {
+            // A fresh launch with "Reopen your tabs" off: start clean on the bookmarks page. Tabs can still be
+            // in memory if a background video kept the app running.
             tabs.forEach { runCatching { it.session.close() } }
             tabs.clear()
-            app.prefs.edit().remove("tabs").remove("tab_current").apply()
-        } else if (tabs.isEmpty()) {
-            // Android stopped Palisade in the background to free memory: bring your tabs back.
-            restoreTabs()
-        } else {
+            TabStore.clear(this)
+        }
+        if (tabs.isNotEmpty()) {
+            // Still in memory (a background video kept Palisade running, or a Custom Tab was moved here).
             tabs.forEach { attach(it) }
             select(tabs.getOrElse(app.currentIndex) { tabs.last() })
-        }
+        } else restoreTabs() // after closing Palisade, or after Android stopped it to free memory
         val fromIntent = if (savedInstanceState == null) intentUrl(intent) else null
-        if (fromIntent != null) newTab(fromIntent, false)
+        if (adoptTab()) Unit
+        else if (fromIntent != null) newTab(fromIntent, false)
         else if (tabs.isEmpty()) newTab(null, false)
         if (savedInstanceState == null) Updater.autoCheck(this)
     }
@@ -229,12 +229,23 @@ class BrowserActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         applyToolbarPosition() // may have changed in Settings
+        current?.let { geckoView.setAutofillEnabled(PasswordAutofill.allowed(app.prefs, it.private)) } // likewise
         home.refresh() // bookmarks may have changed in the Bookmarks screen
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        intentUrl(intent)?.let { newTab(it, false) }
+        if (!adoptTab()) intentUrl(intent)?.let { newTab(it, false) }
+    }
+
+    /** "Open in Palisade" from a Custom Tab: its page becomes a tab here, already loaded. */
+    private fun adoptTab(): Boolean {
+        val tab = app.adoptedTab ?: return false
+        app.adoptedTab = null
+        attach(tab)
+        tabs.add(tab)
+        select(tab)
+        return true
     }
 
     override fun onStop() {
@@ -292,14 +303,22 @@ class BrowserActivity : BaseActivity() {
     private fun createSession(private: Boolean) =
         GeckoSession(GeckoSessionSettings.Builder().usePrivateMode(private).build())
 
-    private fun newTab(url: String?, private: Boolean, select: Boolean = true, lazy: Boolean = false, index: Int = tabs.size): Tab {
+    private fun newTab(
+        url: String?, private: Boolean, select: Boolean = true, lazy: Boolean = false, index: Int = tabs.size,
+        state: GeckoSession.SessionState? = null,
+    ): Tab {
         val tab = Tab(createSession(private), private)
         attach(tab)
         tab.session.open(app.runtime)
         tabs.add(index.coerceIn(0, tabs.size), tab)
         if (url != null) {
             tab.url = url
-            if (lazy) tab.pendingUrl = url else tab.session.loadUri(url)
+            when {
+                lazy && state != null -> tab.pendingState = state
+                lazy -> tab.pendingUrl = url
+                state != null -> tab.session.restoreState(state)
+                else -> tab.session.loadUri(url)
+            }
         }
         if (select) {
             select(tab)
@@ -319,8 +338,11 @@ class BrowserActivity : BaseActivity() {
         current = tab
         app.currentIndex = tabs.indexOf(tab)
         geckoView.releaseSession()
+        // Before setSession: GeckoView connects the session to Android autofill only if this is on.
+        geckoView.setAutofillEnabled(PasswordAutofill.allowed(app.prefs, tab.private))
         geckoView.setSession(tab.session)
         tab.session.setActive(true)
+        tab.pendingState?.let { tab.pendingState = null; tab.state = it; tab.session.restoreState(it) }
         tab.pendingUrl?.let { tab.pendingUrl = null; tab.session.loadUri(it) }
         if (fullScreen) setFullScreen(false)
         swipe.isRefreshing = false
@@ -347,18 +369,18 @@ class BrowserActivity : BaseActivity() {
         toast("Private tabs closed")
     }
 
+    /** Normal tabs only: private tabs are never written to disk. */
     private fun saveTabs() {
         val normal = tabs.filter { !it.private && it.url.isNotEmpty() && !it.url.startsWith("about:") }
-        val cur = normal.indexOf(current).coerceAtLeast(0)
-        app.prefs.edit().putString("tabs", normal.joinToString("\n") { it.url }).putInt("tab_current", cur).apply()
+        TabStore.save(this, normal, normal.indexOf(current))
     }
 
     private fun restoreTabs() {
-        val urls = app.prefs.getString("tabs", "").orEmpty().split("\n").filter { it.isNotBlank() }
-        if (urls.isEmpty()) return
+        val (saved, cur) = TabStore.load(this)
+        if (saved.isEmpty()) return
         // Only the selected tab loads now; the others load when you switch to them.
-        urls.forEach { newTab(it, false, select = false, lazy = true) }
-        select(tabs[app.prefs.getInt("tab_current", 0).coerceIn(0, tabs.size - 1)])
+        saved.forEach { s -> newTab(s.url, false, select = false, lazy = true, state = s.state).title = s.title }
+        select(tabs[cur.coerceIn(0, tabs.size - 1)])
     }
 
     // ---------------------------------------------------------------- Gecko delegates
@@ -418,6 +440,10 @@ class BrowserActivity : BaseActivity() {
             override fun onProgressChange(session: GeckoSession, p: Int) {
                 tab.progress = p
                 if (tab === current) updateProgress()
+            }
+
+            override fun onSessionStateChange(session: GeckoSession, state: GeckoSession.SessionState) {
+                tab.state = state
             }
         }
 
@@ -523,8 +549,10 @@ class BrowserActivity : BaseActivity() {
         tab.session = createSession(tab.private)
         attach(tab)
         tab.session.open(app.runtime)
-        if (tab.url.isNotEmpty()) {
-            if (wasCurrent) tab.session.loadUri(tab.url) else tab.pendingUrl = tab.url
+        val state = tab.state
+        when {
+            state != null -> if (wasCurrent) tab.session.restoreState(state) else tab.pendingState = state // keeps Back working
+            tab.url.isNotEmpty() -> if (wasCurrent) tab.session.loadUri(tab.url) else tab.pendingUrl = tab.url
         }
         if (wasCurrent) select(tab)
     }
@@ -955,22 +983,7 @@ class BrowserActivity : BaseActivity() {
         }
     }
 
-    private fun openExternal(uri: String) {
-        try {
-            val intent = if (uri.startsWith("intent:")) {
-                Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).apply {
-                    addCategory(Intent.CATEGORY_BROWSABLE)
-                    component = null
-                    selector = null
-                }
-            } else Intent(Intent.ACTION_VIEW, Uri.parse(uri))
-            startActivity(intent)
-        } catch (e: Exception) {
-            val fallback = runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url") }.getOrNull()
-            if (fallback != null && fallback.startsWith("http")) current?.session?.loadUri(fallback)
-            else toast("No app can open this link")
-        }
-    }
+    private fun openExternal(uri: String) = openExternal(uri) { current?.session?.loadUri(it) }
 
     private fun intentUrl(i: Intent?): String? = when (i?.action) {
         Intent.ACTION_VIEW -> i.dataString

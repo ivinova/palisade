@@ -1,6 +1,7 @@
 package com.ivinova.palisade
 
 import android.content.Intent
+import android.net.Uri
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -35,4 +36,22 @@ open class BaseActivity : AppCompatActivity() {
     }
 
     fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+    /** A link for another app (intent:, mailto:, tel:, market:…). [loadFallback] gets an intent's web fallback. */
+    fun openExternal(uri: String, loadFallback: (String) -> Unit) {
+        try {
+            val intent = if (uri.startsWith("intent:")) {
+                Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).apply {
+                    addCategory(Intent.CATEGORY_BROWSABLE)
+                    component = null
+                    selector = null
+                }
+            } else Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+            startActivity(intent)
+        } catch (e: Exception) {
+            val fallback = runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url") }.getOrNull()
+            if (fallback != null && fallback.startsWith("http")) loadFallback(fallback)
+            else toast("No app can open this link")
+        }
+    }
 }

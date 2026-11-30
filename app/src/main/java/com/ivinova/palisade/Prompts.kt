@@ -14,7 +14,7 @@ import org.mozilla.geckoview.GeckoSession.PromptDelegate
 import org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse
 
 /** Web page dialogs: alert/confirm/prompt, <select> dropdowns, file uploads, popups. */
-class Prompts(private val act: BrowserActivity) : PromptDelegate {
+class Prompts(private val act: BaseActivity) : PromptDelegate {
     private var pendingFile: PromptDelegate.FilePrompt? = null
     private var pendingFileResult: GeckoResult<PromptResponse>? = null
 

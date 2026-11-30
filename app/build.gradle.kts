@@ -140,5 +140,6 @@ dependencies {
     implementation(libs.androidx.recyclerview) // tab switcher grid
     implementation(libs.androidx.swiperefreshlayout) // pull down to refresh
     implementation(libs.androidx.biometric)
+    implementation(libs.androidx.browser) // Custom Tabs: other apps open links in a Palisade tab of their own
     implementation(libs.androidx.lifecycle.process)
 }

@@ -25,8 +25,12 @@ class SettingsActivity : BaseActivity() {
         title = "Settings"
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, (24 * dp).toInt()) }
-        setContentView(ScrollView(this).apply { addView(root) })
-        render()
+        setContentView(ScrollView(this).apply { addView(root) }) // filled by onResume
+    }
+
+    override fun onResume() {
+        super.onResume()
+        render() // a password manager may have been chosen in Android's settings
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
@@ -46,6 +50,18 @@ class SettingsActivity : BaseActivity() {
                 }.show()
         }
 
+        header("Passwords")
+        switch("Let your password manager fill in logins", "Works with Bitwarden, 1Password, Proton Pass and others", PasswordAutofill.enabled(p)) {
+            p.edit().putBoolean("autofill", it).apply(); render()
+        }
+        if (PasswordAutofill.enabled(p)) {
+            val active = PasswordAutofill.serviceActive(this)
+            val status = if (active) "Chosen in Android settings" else "None set up yet. Tap to choose one"
+            item("Password manager", listOfNotNull(status, PasswordAutofill.settingsHint).joinToString("\n")) {
+                PasswordAutofill.openSystemSettings(this)
+            }
+        }
+
         header("Appearance")
         switch("Address bar at the bottom", "Easier to reach with one hand", p.getBoolean("toolbar_bottom", false)) {
             p.edit().putBoolean("toolbar_bottom", it).apply(); render()
@@ -54,6 +70,11 @@ class SettingsActivity : BaseActivity() {
             switch("Hide toolbar while scrolling", "Scroll up to bring it back", p.getBoolean("toolbar_autohide", true)) {
                 p.edit().putBoolean("toolbar_autohide", it).apply()
             }
+        }
+
+        header("Tabs")
+        switch("Reopen your tabs", "Tabs stay open when you close Palisade. Private tabs never do", TabStore.reopen(p)) {
+            p.edit().putBoolean("restore_tabs", it).apply()
         }
 
         header("Videos")
@@ -81,6 +102,11 @@ class SettingsActivity : BaseActivity() {
                     .setSingleChoiceItems(Lock.timeouts.values.toTypedArray(), keys.indexOf(Lock.timeoutMs(p))) { d, i ->
                         p.edit().putLong("lock_timeout", keys[i]).apply(); d.dismiss(); render()
                     }.show()
+            }
+        }
+        if (PasswordAutofill.enabled(p)) {
+            switch("Password manager in private tabs", "It can see the site and may save the login, which outlasts the private tab", PasswordAutofill.enabledInPrivate(p)) {
+                p.edit().putBoolean("autofill_private", it).apply()
             }
         }
         switch("Close private tabs when leaving Palisade", "They close as soon as you switch away or lock the phone", p.getBoolean("private_close_on_leave", true)) {

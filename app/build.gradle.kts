@@ -1,54 +1,53 @@
 import java.net.HttpURLConnection
 import java.net.URI
+import java.security.MessageDigest
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     alias(libs.plugins.android.application)
 }
 
-// uBlock Origin is downloaded from addons.mozilla.org at build time and bundled as a built-in extension.
+// uBlock Origin and SponsorBlock are bundled as built-in extensions. Each is pinned to one release on
+// addons.mozilla.org and checked against its SHA-256 (from AMO's API: /api/v5/addons/addon/<slug>/), so
+// every build of a given commit ships the same add-ons. To update one, change its URL and hash together.
+val UBLOCK_XPI = "https://addons.mozilla.org/firefox/downloads/file/5316374/ublock_origin-1.77.4.xpi"
+val UBLOCK_SHA256 = "5ffd52b863d5a02a639423e90252f7a7f8866c5599e360970f4d1f69dfc4b74a"
+val SPONSORBLOCK_XPI = "https://addons.mozilla.org/firefox/downloads/file/4897574/sponsorblock-6.1.7.xpi"
+val SPONSORBLOCK_SHA256 = "0d50e1632c6f15ee15a543e670e1c572974605a5c02622916e08e026803df83f"
+
+/** Downloads [url], checks its SHA-256, and unpacks it into <generated>/extensions/<name>. */
+fun fetchXpi(name: String, url: String, sha256: String, verify: (File) -> Unit = {}) = tasks.registering {
+    val out = layout.buildDirectory.dir("generated/$name").get().asFile
+    inputs.property("url", url)
+    inputs.property("sha256", sha256)
+    outputs.dir(out)
+    doLast {
+        val dir = out.resolve("extensions/$name")
+        out.deleteRecursively()
+        dir.mkdirs()
+        val xpi = File(temporaryDir, "$name.xpi")
+        val conn = URI(url).toURL().openConnection() as HttpURLConnection
+        conn.instanceFollowRedirects = true
+        conn.inputStream.use { input -> xpi.outputStream().use { input.copyTo(it) } }
+        val actual = MessageDigest.getInstance("SHA-256").digest(xpi.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        check(actual == sha256) { "$name download doesn't match its pinned SHA-256 (got $actual)" }
+        project.copy { from(project.zipTree(xpi)); into(dir) }
+        check(dir.resolve("manifest.json").exists()) { "$name download has no manifest.json" }
+        verify(dir)
+    }
+}
+
 val ublockDir = layout.buildDirectory.dir("generated/ublock").get().asFile
-val fetchUBlock = tasks.register("fetchUBlock") {
-    outputs.dir(ublockDir)
-    doLast {
-        val dir = ublockDir.resolve("extensions/ublock")
-        if (dir.resolve("manifest.json").exists()) return@doLast
-        dir.mkdirs()
-        val xpi = File(temporaryDir, "ublock.xpi")
-        val conn = URI("https://addons.mozilla.org/firefox/downloads/latest/ublock-origin/latest.xpi")
-            .toURL().openConnection() as HttpURLConnection
-        conn.instanceFollowRedirects = true
-        conn.inputStream.use { input -> xpi.outputStream().use { input.copyTo(it) } }
-        project.copy { from(project.zipTree(xpi)); into(dir) }
-        check(dir.resolve("manifest.json").exists()) { "uBlock Origin download failed" }
-    }
-}
+val fetchUBlock by fetchXpi("ublock", UBLOCK_XPI, UBLOCK_SHA256)
 
-// SponsorBlock (skips sponsor segments on YouTube) is bundled the same way. The build fails if the
-// add-on's ID ever changes, so the app never ships with a SponsorBlock it can't load.
+// The build fails if SponsorBlock's add-on ID ever changes, so the app never ships one it can't load.
 val sponsorBlockDir = layout.buildDirectory.dir("generated/sponsorblock").get().asFile
-val fetchSponsorBlock = tasks.register("fetchSponsorBlock") {
-    outputs.dir(sponsorBlockDir)
-    doLast {
-        val dir = sponsorBlockDir.resolve("extensions/sponsorblock")
-        if (dir.resolve("manifest.json").exists()) return@doLast
-        dir.mkdirs()
-        val xpi = File(temporaryDir, "sponsorblock.xpi")
-        val conn = URI("https://addons.mozilla.org/firefox/downloads/latest/sponsorblock/latest.xpi")
-            .toURL().openConnection() as HttpURLConnection
-        conn.instanceFollowRedirects = true
-        conn.inputStream.use { input -> xpi.outputStream().use { input.copyTo(it) } }
-        project.copy { from(project.zipTree(xpi)); into(dir) }
-        val manifest = dir.resolve("manifest.json")
-        check(manifest.exists()) { "SponsorBlock download failed" }
-        check(manifest.readText().contains("\"sponsorBlocker@ajay.app\"")) {
-            "SponsorBlock's add-on ID changed; update SPONSORBLOCK_ID in App.kt and this check"
-        }
+val fetchSponsorBlock by fetchXpi("sponsorblock", SPONSORBLOCK_XPI, SPONSORBLOCK_SHA256) { dir ->
+    check(dir.resolve("manifest.json").readText().contains("\"sponsorBlocker@ajay.app\"")) {
+        "SponsorBlock's add-on ID changed; update SPONSORBLOCK_ID in App.kt and this check"
     }
 }
-
-// CI sets GITHUB_RUN_NUMBER, so every CI build is "newer" for the in-app updater. Local builds are build 1.
-val buildNumber = providers.environmentVariable("GITHUB_RUN_NUMBER").orNull?.toIntOrNull() ?: 1
 
 // The release key comes from the environment (in CI: GitHub secrets, see README → "Signing").
 // Without it, release builds are signed with the debug key: fine for trying a build, but it can't
@@ -63,8 +62,11 @@ android {
         applicationId = "com.ivinova.palisade"
         minSdk = 29
         targetSdk = 34
-        versionCode = buildNumber
-        versionName = "1.0.$buildNumber"
+        // The release version. To release: raise both, then merge to main. CI publishes the build and tags it
+        // v<versionName>; pushes that keep the same version are built but not published.
+        // versionCode must always go up: Android and the in-app updater only install a higher one.
+        versionCode = 100
+        versionName = "1.1.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -126,13 +128,17 @@ tasks.register<Copy>("collectReleaseApks") {
     doLast {
         val env = System.getenv()
         dist.file("version.json").asFile.writeText(
-            """{"versionCode": $buildNumber, "sha": "${env["GITHUB_SHA"] ?: ""}", "branch": "${env["GITHUB_REF_NAME"] ?: ""}"}""" + "\n"
+            """{"versionCode": ${android.defaultConfig.versionCode}, "versionName": "${android.defaultConfig.versionName}", "sha": "${env["GITHUB_SHA"] ?: ""}", "branch": "${env["GITHUB_REF_NAME"] ?: ""}"}""" + "\n"
         )
     }
 }
 
 dependencies {
-    implementation(libs.geckoview)
+    implementation(libs.geckoview) {
+        // Google's FIDO library (proprietary, for passkeys) would be the one Google component in the app,
+        // and keeps it out of F-Droid. Without it the passkey API is turned off: see App.enginePrefsFile().
+        exclude(group = "com.google.android.gms")
+    }
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.activity.ktx)

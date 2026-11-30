@@ -129,7 +129,21 @@ class App : Application(), DefaultLifecycleObserver {
             .remoteDebuggingEnabled(false)
             .consoleOutput(false)
             .globalPrivacyControlEnabled(true)
+            .configFilePath(enginePrefsFile())
             .build()
+    }
+
+    /**
+     * Engine preferences GeckoView has no setting for, in the YAML config file it reads at startup.
+     *
+     * Passkeys (WebAuthn) are off: on Android GeckoView handles them through Google's FIDO library, which
+     * Palisade leaves out (app/build.gradle.kts). With the API off, sites offer their other sign-in methods
+     * instead of calling into code that isn't there.
+     */
+    private fun enginePrefsFile(): String {
+        val file = java.io.File(filesDir, "geckoview-config.yaml")
+        file.writeText("prefs:\n  security.webauth.webauthn: false\n")
+        return file.absolutePath
     }
 
     /** Why uBlock Origin isn't running yet, if something went wrong. */

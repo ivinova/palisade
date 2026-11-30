@@ -142,7 +142,7 @@ class SettingsActivity : BaseActivity() {
         }
 
         header("Updates")
-        item("Check for updates", "Installed: build ${AppUpdater.installedVersion(this)}") { Updater.palisade.check(this) }
+        item("Check for updates", "Installed: version ${AppUpdater.installedVersionName(this)}") { Updater.palisade.check(this) }
         switch("Check automatically", "Once a day when Palisade opens", AppUpdater.autoEnabled(this)) {
             AppUpdater.setAutoEnabled(this, it)
         }

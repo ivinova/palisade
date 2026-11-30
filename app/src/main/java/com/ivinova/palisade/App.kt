@@ -26,6 +26,10 @@ class Tab(var session: GeckoSession, val private: Boolean) {
     var canGoForward = false
     var progress = 100
     var pendingUrl: String? = null
+    /** Back/forward history, scroll positions and form text, as Gecko last reported them. Saved with the tabs. */
+    var state: GeckoSession.SessionState? = null
+    /** A saved state to restore when the tab is first shown (restored tabs load lazily). */
+    var pendingState: GeckoSession.SessionState? = null
     var desktop = false
     var fromLink = false
     /** How far the page is scrolled down; pull-to-refresh only works at the very top. */
@@ -63,6 +67,8 @@ class App : Application(), DefaultLifecycleObserver {
 
     val tabs = mutableListOf<Tab>()
     var currentIndex = 0
+    /** A Custom Tab's page moving into the browser ("Open in Palisade"); the browser picks it up and clears it. */
+    var adoptedTab: Tab? = null
 
     /** True while the app is waiting for the password / biometrics. */
     var locked = false

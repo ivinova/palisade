@@ -21,17 +21,23 @@ class Favicons(ctx: Context) {
     private val memory = HashMap<String, Bitmap>()
     private val tried = HashSet<String>() // fetched (or failed) this session: don't hammer sites
     private val pool = Executors.newFixedThreadPool(3)
+    private val disk = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
-    /** Calls [done] on the main thread with the icon, right away if known, or not at all if the site has none. */
-    fun load(pageUrl: String, done: (Bitmap) -> Unit) {
+    /**
+     * Calls [done] on the main thread with the icon, right away if known, or not at all if the site has none.
+     * With [cachedOnly], never goes to the network: only an icon already saved on the phone is used.
+     */
+    fun load(pageUrl: String, cachedOnly: Boolean = false, done: (Bitmap) -> Unit) {
         val uri = Uri.parse(pageUrl)
         val host = uri.host ?: return
         memory[host]?.let { done(it); return }
         val file = File(dir, "$host.png")
+        if (cachedOnly && !file.exists()) return
         if (host in tried && !file.exists()) return
         tried += host
-        pool.execute {
+        // Icons already on the phone load on their own thread, so they never wait behind slow downloads.
+        (if (file.exists()) disk else pool).execute {
             val bmp = (if (file.exists()) BitmapFactory.decodeFile(file.path) else null)
                 ?: fetch("${uri.scheme ?: "https"}://$host/")?.also { b ->
                     runCatching { file.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }

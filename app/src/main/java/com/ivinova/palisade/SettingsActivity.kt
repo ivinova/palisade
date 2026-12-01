@@ -109,7 +109,7 @@ class SettingsActivity : BaseActivity() {
                 p.edit().putBoolean("autofill_private", it).apply()
             }
         }
-        switch("Close private tabs when leaving Palisade", "They close as soon as you switch away or lock the phone", p.getBoolean("private_close_on_leave", true)) {
+        switch("Close private tabs when leaving Palisade", "Off: they stay until you exit Palisade. On: they close as soon as you switch away or lock the phone", p.getBoolean("private_close_on_leave", false)) {
             p.edit().putBoolean("private_close_on_leave", it).apply()
         }
         switch("Hide in recent apps", "Blank preview in the app switcher and block screenshots", p.getBoolean("secure", false)) {

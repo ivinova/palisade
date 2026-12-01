@@ -256,12 +256,18 @@ class BrowserActivity : BaseActivity() {
     override fun onDestroy() {
         app.onBackground = null
         geckoView.releaseSession()
+        if (isFinishing) {
+            // Palisade was exited (swiped away, or Back from the last page). Private tabs end here even if a
+            // background video keeps the process alive; they're never saved, so a full restart drops them too.
+            tabs.filter { it.private }.forEach { runCatching { it.session.close() }; tabs.remove(it) }
+            current = null
+        }
         super.onDestroy()
     }
 
     /** Palisade went to the background (home button, app switcher, screen off). */
     private fun onAppBackground() {
-        if (!app.prefs.getBoolean("private_close_on_leave", true)) return
+        if (!app.prefs.getBoolean("private_close_on_leave", false)) return
         if (app.skipLockOnce) return // just picking a file or installing an update: you're coming right back
         if (isInPictureInPictureMode) return // a private video still playing in its little window
         val private = tabs.filter { it.private }
@@ -747,7 +753,7 @@ class BrowserActivity : BaseActivity() {
     }
 
     private fun setupUrlBar() {
-        urlBar.setAdapter(SuggestAdapter(this, app.db) { current?.private == true })
+        urlBar.setAdapter(SuggestAdapter(this, app.db, { home.icons }) { current?.private == true })
         urlBar.dropDownAnchor = R.id.chrome
         urlBar.dropDownWidth = ViewGroup.LayoutParams.MATCH_PARENT
         urlBar.setOnItemClickListener { parent, _, pos, _ -> go((parent.getItemAtPosition(pos) as Db.Entry).url) }
@@ -1300,15 +1306,33 @@ class BrowserActivity : BaseActivity() {
 }
 
 /** Address bar suggestions from bookmarks and history. */
-class SuggestAdapter(private val ctx: Context, private val db: Db, private val inPrivateTab: () -> Boolean) : BaseAdapter(), Filterable {
+class SuggestAdapter(
+    private val ctx: Context, private val db: Db, private val icons: () -> Favicons, private val inPrivateTab: () -> Boolean,
+) : BaseAdapter(), Filterable {
     private var items: List<Db.Entry> = emptyList()
     override fun getCount() = items.size
     override fun getItem(p: Int) = items[p]
     override fun getItemId(p: Int) = p.toLong()
 
     override fun getView(p: Int, convertView: View?, parent: ViewGroup): View {
-        val v = convertView ?: LayoutInflater.from(ctx).inflate(android.R.layout.simple_list_item_2, parent, false)
+        val v = convertView as? LinearLayout ?: LinearLayout(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            val d = ctx.resources.displayMetrics.density
+            setPaddingRelative((16 * d).toInt(), 0, 0, 0)
+            addView(ImageView(ctx).apply { scaleType = ImageView.ScaleType.FIT_CENTER },
+                LinearLayout.LayoutParams((20 * d).toInt(), (20 * d).toInt()))
+            addView(LayoutInflater.from(ctx).inflate(android.R.layout.simple_list_item_2, this, false),
+                LinearLayout.LayoutParams(0, -2, 1f))
+        }
         val e = items[p]
+        val icon = v.getChildAt(0) as ImageView
+        icon.tag = e.url
+        icon.setImageResource(R.drawable.ic_history) // until the site's own icon is ready (or if it has none)
+        icon.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.palisade_muted))
+        // In a private tab, only show icons already on the phone: no new requests while you type.
+        icons().load(e.url, cachedOnly = inPrivateTab()) { bmp ->
+            if (icon.tag == e.url) { icon.imageTintList = null; icon.setImageBitmap(bmp) } // row not reused meanwhile
+        }
         v.findViewById<TextView>(android.R.id.text1).apply { text = e.title.ifEmpty { e.url }; maxLines = 1 }
         v.findViewById<TextView>(android.R.id.text2).apply { text = e.url; maxLines = 1 }
         return v

@@ -621,6 +621,8 @@ class BrowserActivity : BaseActivity() {
     private fun setupPullToRefresh() {
         swipe.setColorSchemeColors(ContextCompat.getColor(this, R.color.palisade_accent))
         swipe.setProgressBackgroundColorSchemeColor(ContextCompat.getColor(this, R.color.palisade_surface))
+        // The library default (64dp) fires on almost any downward flick at the top; require a deliberate pull.
+        swipe.setDistanceToTriggerSync((150 * resources.displayMetrics.density).toInt())
         // Only start the pull when the page is already at the very top; otherwise the swipe scrolls the page.
         swipe.setOnChildScrollUpCallback { _, _ ->
             val t = current

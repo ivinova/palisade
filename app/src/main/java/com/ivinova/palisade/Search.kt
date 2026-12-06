@@ -32,6 +32,12 @@ object Search {
         return search(engine, t)
     }
 
+    fun isWeb(url: String) = url.substringBefore(':').lowercase() in setOf("http", "https")
+
+    /** Like [toUrl] for text from another app: anything that isn't a web address becomes a search. */
+    fun toWebUrl(p: SharedPreferences, input: String): String =
+        toUrl(p, input).takeIf { isWeb(it) } ?: search(engine(p), input)
+
     /** Always a search, even if [query] looks like an address (the engine picker asked for this engine). */
     fun search(engine: String, query: String): String =
         (engines[engine] ?: engines.getValue("DuckDuckGo")).replace("%s", URLEncoder.encode(query.trim(), "UTF-8"))

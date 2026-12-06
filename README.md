@@ -41,6 +41,9 @@ Requires Android 10 or newer.
   for filter lists, your own filters and trusted sites. You can allow ads on one site from the menu.
 - **SponsorBlock** skips sponsor segments, intros and self-promotion in YouTube videos. The segments are submitted by
   the community. Pick which types to skip under **Settings → SponsorBlock**.
+- **Your own add-ons** from [addons.mozilla.org](https://addons.mozilla.org/android/): open an add-on's page and tap
+  **Add to Firefox**. Palisade shows what the add-on will be able to do and asks before it installs. Open their
+  settings or remove them under **Settings → Add-ons**.
 
 **Private tabs**
 - Private tabs keep no history and wipe their cookies when they close. Their toolbar is purple, so you always
@@ -61,7 +64,11 @@ Requires Android 10 or newer.
 - Search from the address bar with DuckDuckGo, Google, Brave Search, Startpage or Bing, plus suggestions from your
   bookmarks and history. While you type, tap another engine to search with it once, or long-press it to make
   it your default.
-- Pull down to refresh, find in page, and a desktop-site toggle.
+- Pull down to refresh, find in page, and a desktop-site toggle. Pull-to-refresh only starts where the page itself
+  would go past its top, so scrolling boxes, maps and sliders keep their swipes.
+- **Camera and microphone** are asked for per site: allow or block a site for good, or allow it just this once.
+  Private tabs forget their answers when they close. See or reset sites under **Settings → Camera & microphone**.
+- A page can't send you to another app on its own: links you tap open apps right away, anything else asks first.
 - The address bar can sit at the top or the bottom, and the toolbar can hide while you scroll.
 - History, bookmarks and downloads. Downloads are saved to the phone's Downloads folder.
 - Long-press a link or image to open it in a new or private tab, copy, share or download it.

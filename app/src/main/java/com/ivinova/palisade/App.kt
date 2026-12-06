@@ -7,10 +7,6 @@ import android.util.Log
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import java.lang.reflect.Method
-import java.lang.reflect.ParameterizedType
-import java.lang.reflect.Proxy
-import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.ContentBlocking
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoRuntime
@@ -151,8 +147,7 @@ class App : Application(), DefaultLifecycleObserver {
 
     private fun installUBlock(rt: GeckoRuntime) {
         val ctl = rt.webExtensionController
-        // Allow the (one-time) install of uBlock Origin from addons.mozilla.org without asking.
-        ctl.promptDelegate = autoApprove()
+        ctl.promptDelegate = addonPrompts()
         installBgPlay(ctl)
         installSponsorBlock(ctl)
         if (prefs.getBoolean("unhook", false)) setUnhook(true, ctl)
@@ -163,36 +158,22 @@ class App : Application(), DefaultLifecycleObserver {
         }, { installBuiltIn(ctl) })
     }
 
-    /**
-     * The install-prompt API differs between GeckoView versions (onInstallPrompt / onInstallPromptRequest),
-     * so answer "allow" through a dynamic proxy that works with whichever one exists.
-     */
-    private fun autoApprove(): WebExtensionController.PromptDelegate {
-        val iface = WebExtensionController.PromptDelegate::class.java
-        return Proxy.newProxyInstance(iface.classLoader, arrayOf(iface)) { proxy, method, args ->
-            when {
-                method.name == "toString" -> "PalisadePromptDelegate"
-                method.name == "hashCode" -> System.identityHashCode(proxy)
-                method.name == "equals" -> proxy === args?.getOrNull(0)
-                method.name.startsWith("onInstallPrompt") -> GeckoResult.fromValue(allowValue(method))
-                else -> null
-            }
-        } as WebExtensionController.PromptDelegate
-    }
+    /** The screen in front (set by [BaseActivity]), where a website's add-on install is asked about. */
+    var foreground: BaseActivity? = null
 
-    private fun allowValue(m: Method): Any? {
-        val t = m.genericReturnType as? ParameterizedType ?: return AllowOrDeny.ALLOW
-        val cls = t.actualTypeArguments.firstOrNull() as? Class<*> ?: return AllowOrDeny.ALLOW
-        if (cls == AllowOrDeny::class.java) return AllowOrDeny.ALLOW
-        // e.g. WebExtension.PermissionPromptResponse(Boolean granted, Boolean privateMode, ...): all true.
-        val ctor = cls.constructors.maxByOrNull { it.parameterCount } ?: return null
-        val values = ctor.parameterTypes.map { p ->
-            when (p) {
-                java.lang.Boolean::class.java, java.lang.Boolean.TYPE -> true
-                else -> null
-            }
+    /**
+     * Palisade's own add-ons (uBlock Origin, SponsorBlock, Unhook) install without a question, as they always
+     * have. Any other add-on, such as one a website offers, needs your OK first: see [AddonPrompt].
+     */
+    private fun addonPrompts() = object : WebExtensionController.PromptDelegate {
+        override fun onInstallPromptRequest(
+            ext: WebExtension, permissions: Array<String>, origins: Array<String>, dataCollection: Array<String>,
+        ): GeckoResult<WebExtension.PermissionPromptResponse> {
+            if (ext.id in setOf(UBLOCK_ID, SPONSORBLOCK_ID, UNHOOK_ID))
+                return GeckoResult.fromValue(WebExtension.PermissionPromptResponse(true, true, false))
+            val a = foreground ?: return GeckoResult.fromValue(AddonPrompt.DENY)
+            return AddonPrompt.ask(a, ext, permissions, origins)
         }
-        return runCatching { ctor.newInstance(*values.toTypedArray()) }.getOrNull()
     }
 
     /** Small built-in helper that keeps YouTube/Vimeo playing in the background. */

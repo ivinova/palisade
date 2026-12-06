@@ -46,7 +46,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
-import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import org.mozilla.geckoview.AllowOrDeny
 import org.mozilla.geckoview.GeckoResult
@@ -59,8 +58,8 @@ import org.mozilla.geckoview.WebResponse
 import kotlin.math.abs
 
 class BrowserActivity : BaseActivity() {
-    private lateinit var geckoView: GeckoView
-    private lateinit var swipe: SwipeRefreshLayout
+    private lateinit var geckoView: PullGeckoView
+    private lateinit var swipe: PullRefreshLayout
     private lateinit var urlBar: AutoCompleteTextView
     private lateinit var home: Home
     private lateinit var progress: ProgressBar
@@ -100,6 +99,8 @@ class BrowserActivity : BaseActivity() {
     private var layoutKey = ""
 
     private val prompts = Prompts(this)
+
+    private val sitePermissions = SitePermissions(this)
     private val tabs get() = app.tabs
     private var current: Tab? = null
     private var fullScreen = false
@@ -260,6 +261,7 @@ class BrowserActivity : BaseActivity() {
             // Palisade was exited (swiped away, or Back from the last page). Private tabs end here even if a
             // background video keeps the process alive; they're never saved, so a full restart drops them too.
             tabs.filter { it.private }.forEach { runCatching { it.session.close() }; tabs.remove(it) }
+            SitePermissions.forgetPrivate()
             current = null
         }
         super.onDestroy()
@@ -363,6 +365,7 @@ class BrowserActivity : BaseActivity() {
         tabs.removeAt(idx)
         if (tab === current) { geckoView.releaseSession(); current = null }
         tab.session.close()
+        if (tab.private && tabs.none { it.private }) SitePermissions.forgetPrivate()
         when {
             tabs.isEmpty() -> newTab(null, false)
             current == null -> select(tabs[minOf(idx, tabs.size - 1)])
@@ -394,6 +397,7 @@ class BrowserActivity : BaseActivity() {
     private fun attach(tab: Tab) {
         val s = tab.session
         s.promptDelegate = prompts
+        s.permissionDelegate = sitePermissions.delegate(tab.private)
 
         s.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onLocationChange(
@@ -417,7 +421,7 @@ class BrowserActivity : BaseActivity() {
             override fun onLoadRequest(session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<AllowOrDeny>? {
                 val scheme = Uri.parse(request.uri).scheme?.lowercase() ?: return null
                 if (scheme in webSchemes) return null
-                openExternal(request.uri)
+                openExternal(request.uri, request.hasUserGesture)
                 return GeckoResult.fromValue(AllowOrDeny.DENY)
             }
 
@@ -623,10 +627,15 @@ class BrowserActivity : BaseActivity() {
         swipe.setProgressBackgroundColorSchemeColor(ContextCompat.getColor(this, R.color.palisade_surface))
         // The library default (64dp) fires on almost any downward flick at the top; require a deliberate pull.
         swipe.setDistanceToTriggerSync((150 * resources.displayMetrics.density).toInt())
-        // Only start the pull when the page is already at the very top; otherwise the swipe scrolls the page.
+        // "true" keeps the swipe for the page. Gecko decides each touch (see PullGeckoView): the pull only
+        // starts where the page would overscroll at its top, so scrolling boxes, maps and swipeable panels work.
         swipe.setOnChildScrollUpCallback { _, _ ->
             val t = current
-            t == null || t.scrollY > 0 || fullScreen || urlBar.hasFocus() || t.url.isEmpty() || t.url == "about:blank"
+            when {
+                t == null || t.scrollY > 0 || fullScreen || urlBar.hasFocus() || t.url.isEmpty() || t.url == "about:blank" -> true
+                swipe.touchStarting -> false
+                else -> geckoView.pullAllowed != true
+            }
         }
         swipe.setOnRefreshListener {
             val t = current
@@ -991,12 +1000,16 @@ class BrowserActivity : BaseActivity() {
         }
     }
 
-    private fun openExternal(uri: String) = openExternal(uri) { current?.session?.loadUri(it) }
+    private fun openExternal(uri: String, userTapped: Boolean) = openExternal(uri, userTapped) { current?.session?.loadUri(it) }
 
+    /**
+     * A link or text from another app. Only web addresses open: other apps can't make Palisade load file:,
+     * resource:, extension or other internal pages (text that looks like one is searched for instead).
+     */
     private fun intentUrl(i: Intent?): String? = when (i?.action) {
-        Intent.ACTION_VIEW -> i.dataString
-        Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let { Search.extractUrl(it) ?: Search.toUrl(app.prefs, it) }
-        Intent.ACTION_WEB_SEARCH -> i.getStringExtra(SearchManager.QUERY)?.let { Search.toUrl(app.prefs, it) }
+        Intent.ACTION_VIEW -> i.dataString?.takeIf { Search.isWeb(it) }
+        Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let { Search.extractUrl(it) ?: Search.toWebUrl(app.prefs, it) }
+        Intent.ACTION_WEB_SEARCH -> i.getStringExtra(SearchManager.QUERY)?.let { Search.toWebUrl(app.prefs, it) }
         else -> null
     }
 

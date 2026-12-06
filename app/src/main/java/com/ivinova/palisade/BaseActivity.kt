@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 /**
@@ -18,8 +19,14 @@ open class BaseActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        app.foreground = this
         applySecure()
         checkLock()
+    }
+
+    override fun onPause() {
+        if (app.foreground === this) app.foreground = null
+        super.onPause()
     }
 
     open fun checkLock() {
@@ -37,21 +44,49 @@ open class BaseActivity : AppCompatActivity() {
 
     fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
-    /** A link for another app (intent:, mailto:, tel:, market:…). [loadFallback] gets an intent's web fallback. */
-    fun openExternal(uri: String, loadFallback: (String) -> Unit) {
-        try {
-            val intent = if (uri.startsWith("intent:")) {
-                Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).apply {
-                    addCategory(Intent.CATEGORY_BROWSABLE)
-                    component = null
-                    selector = null
-                }
-            } else Intent(Intent.ACTION_VIEW, Uri.parse(uri))
-            startActivity(intent)
-        } catch (e: Exception) {
-            val fallback = runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url") }.getOrNull()
-            if (fallback != null && fallback.startsWith("http")) loadFallback(fallback)
-            else toast("No app can open this link")
+    private var askingExternal = false
+
+    /**
+     * A link for another app (intent:, mailto:, tel:, market:…). [loadFallback] gets an intent's web fallback.
+     * A link you tapped opens straight away. A page can't send you to another app on its own (an ad redirect,
+     * a script): it loads the intent's web fallback instead, or asks first when there is none.
+     */
+    fun openExternal(uri: String, userTapped: Boolean, loadFallback: (String) -> Unit) {
+        val fallback = runCatching { Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).getStringExtra("browser_fallback_url") }
+            .getOrNull()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        fun launch() {
+            try {
+                startActivity(externalIntent(uri))
+            } catch (e: Exception) {
+                if (fallback != null) loadFallback(fallback) else toast("No app can open this link")
+            }
+        }
+        when {
+            userTapped -> launch()
+            fallback != null -> loadFallback(fallback)
+            askingExternal -> {} // one question at a time, however often the page tries
+            else -> {
+                askingExternal = true
+                AlertDialog.Builder(this)
+                    .setTitle("Open another app?")
+                    .setMessage("This page wants to open a ${Uri.parse(uri).scheme ?: "special"}: link in another app.")
+                    .setPositiveButton("Open") { _, _ -> launch() }
+                    .setNegativeButton("Cancel", null)
+                    .setOnDismissListener { askingExternal = false }
+                    .show()
+            }
         }
     }
+
+    /** The app link as an intent. An intent: link may only reach browsable activities, and gets no access to files. */
+    private fun externalIntent(uri: String): Intent =
+        if (uri.startsWith("intent:")) {
+            Intent.parseUri(uri, Intent.URI_INTENT_SCHEME).apply {
+                addCategory(Intent.CATEGORY_BROWSABLE)
+                component = null
+                selector = null
+                flags = flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION).inv()
+            }
+        } else Intent(Intent.ACTION_VIEW, Uri.parse(uri))
 }

@@ -15,16 +15,16 @@
         android:layout_height="match_parent">
 
         <!-- Pull down at the top of a page to reload it -->
-        <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        <com.ivinova.palisade.PullRefreshLayout
             android:id="@+id/swipe"
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
-            <org.mozilla.geckoview.GeckoView
+            <com.ivinova.palisade.PullGeckoView
                 android:id="@+id/gecko"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent" />
-        </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+        </com.ivinova.palisade.PullRefreshLayout>
 
         <!-- New tab page: wordmark, search box and your bookmarks, shown over empty tabs -->
         <ScrollView

@@ -25,6 +25,12 @@ object Downloads {
         fun header(n: String) = response.headers.entries.firstOrNull { it.key.equals(n, true) }?.value
         val mime = header("Content-Type")?.substringBefore(';')?.trim()?.takeIf { it.isNotEmpty() } ?: "application/octet-stream"
         val name = URLUtil.guessFileName(response.uri, header("Content-Disposition"), mime)
+        // An add-on: offer to install it instead of saving the file.
+        if (mime == "application/x-xpinstall" || name.endsWith(".xpi", ignoreCase = true)) {
+            runCatching { response.body?.close() }
+            AddonPrompt.installFromWeb(app, response.uri)
+            return
+        }
         val body = response.body ?: run { toast(ctx, "Download failed"); return }
         val id = app.db.addDownload(name, mime)
         toast(ctx, "Downloading $name")

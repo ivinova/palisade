@@ -65,8 +65,8 @@ android {
         // The release version. To release: raise both, then merge to main. CI publishes the build and tags it
         // v<versionName>; pushes that keep the same version are built but not published.
         // versionCode must always go up: Android and the in-app updater only install a higher one.
-        versionCode = 103
-        versionName = "1.1.3"
+        versionCode = 104
+        versionName = "1.2.1"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

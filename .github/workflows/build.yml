@@ -4,6 +4,8 @@ on:
   push:
     paths-ignore: ['**.md'] # README-only changes don't need a build
   workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *' # nightly check build of main (05:17 UTC). Publishes only if the version was raised.
 
 permissions:
   contents: write
@@ -105,3 +107,18 @@ jobs:
           $pick" "--latest=false"
           # The universal APK is no longer built; remove one left over from older builds.
           gh release delete-asset latest palisade-universal-release.apk --yes 2>/dev/null || true
+
+  # Dependabot's grouped patch-update PRs merge themselves once the build above has passed.
+  # Minor/major updates aren't touched: they wait for a human review.
+  automerge:
+    needs: build
+    if: github.actor == 'dependabot[bot]' && contains(github.ref_name, '/patch-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Merge the Dependabot PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr merge "$GITHUB_REF_NAME" --squash --delete-branch --repo "$GITHUB_REPOSITORY"

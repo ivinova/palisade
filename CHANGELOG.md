@@ -4,15 +4,23 @@ What changed in each Palisade release, newest first. Add a line under **Unreleas
 to release, rename it to the new version (matching `versionName` in `app/build.gradle.kts`). The release
 workflow copies that version's section into the GitHub release notes.
 
-## [1.1.3] - 2026-12-10
+## [1.2.1] - 2026-12-10
 
-- Sites can use the camera, microphone and location after you allow them. Remembered location choices can be
-  undone in Settings → Privacy → Site permissions.
+- Location is asked per site like camera and microphone (Allow / This time / Block). Remembered choices are
+  listed under Settings → Site permissions.
 - Only one player at a time: starting a video pauses Spotify and other apps, and Palisade pauses when they
   start. A call or navigation prompt pauses playback and resumes it afterwards.
 - Playback pauses when headphones are unplugged or Bluetooth disconnects.
 - New setting under YouTube: hide community posts (works with or without Unhook).
 - Updated Kotlin, Gradle, AndroidX and Material.
+
+## [1.2.0] - 2026-12-06
+
+- Add-ons: install your own from addons.mozilla.org. Palisade shows what an add-on can do and asks first.
+  Settings → Add-ons lists them.
+- Camera and microphone, asked per site: Allow / This time / Block, remembered per site.
+- Pull-to-refresh leaves inner scrolling boxes, maps and sliders alone.
+- Links from other apps only open web addresses; a page can only open another app from a tap.
 
 ## [1.1.2]
 

@@ -123,6 +123,9 @@ class SettingsActivity : BaseActivity() {
             else openInTab(url)
         }
 
+        header("Add-ons")
+        item("Your add-ons", "Add more from addons.mozilla.org: open it in a tab and tap Add") { showAddons() }
+
         header("YouTube")
         item("SponsorBlock", "Skip sponsors, intros & self-promo") {
             val url = app.sponsorBlockOptions()
@@ -151,8 +154,22 @@ class SettingsActivity : BaseActivity() {
             AppUpdater.setAutoEnabled(this, it)
         }
 
+        header("Site permissions")
+        val sites = SitePermissions.sites(this)
+        if (sites.isEmpty()) item("No sites yet", "Sites you allow or block (camera, microphone, location) appear here") {}
+        sites.forEach { (origin, camera, mic, location) ->
+            fun word(v: Boolean?) = if (v == true) "allowed" else "blocked"
+            val subtitle = listOfNotNull(
+                camera?.let { "Camera ${word(it)}" }, mic?.let { "Microphone ${word(it)}" }, location?.let { "Location ${word(it)}" },
+            ).joinToString(" · ")
+            item(origin.substringAfter("://"), "$subtitle · tap to forget") {
+                confirm("Forget permission choices for ${origin.substringAfter("://")}? It will ask again.") {
+                    SitePermissions.forget(this, origin); render()
+                }
+            }
+        }
+
         header("Privacy")
-        item("Site permissions", "Sites you allowed or blocked from using your location") { sitePermissions() }
         item("Clear history") {
             confirm("Clear all browsing history?") { app.db.clearHistory(); toast("History cleared") }
         }
@@ -167,17 +184,38 @@ class SettingsActivity : BaseActivity() {
         }
     }
 
-    /** Remembered location answers; tap one to forget it, so the site asks again. */
-    private fun sitePermissions() {
-        val answers = SitePermissions.locationAnswers(app).toList()
-        if (answers.isEmpty()) { toast("No sites have asked yet"); return }
-        val labels = answers.map { (site, ok) -> "$site: location ${if (ok) "allowed" else "blocked"}" }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Tap a site to forget it")
-            .setItems(labels) { _, i ->
-                SitePermissions.forget(app, answers[i].first)
-                toast("Forgotten: the site will ask again")
+    /** Add-ons you added yourself (Palisade's own are under Ad blocking and YouTube): open their settings or remove them. */
+    private fun showAddons() {
+        val own = setOf(App.UBLOCK_ID, App.SPONSORBLOCK_ID, App.UNHOOK_ID)
+        val ctl = app.runtime.webExtensionController
+        ctl.list().accept({ list ->
+            val mine = list.orEmpty().filter { !it.isBuiltIn && it.id !in own }.sortedBy { it.metaData.name ?: it.id }
+            if (isFinishing) return@accept
+            if (mine.isEmpty()) {
+                AlertDialog.Builder(this).setTitle("Your add-ons")
+                    .setMessage("None yet. Open addons.mozilla.org in a tab, pick an add-on and tap “Add to Firefox”.")
+                    .setPositiveButton("Open addons.mozilla.org") { _, _ -> openInTab("https://addons.mozilla.org/android/") }
+                    .setNegativeButton("Close", null).show()
+                return@accept
             }
-            .setNegativeButton("Close", null).show()
+            AlertDialog.Builder(this).setTitle("Your add-ons")
+                .setItems(mine.map { it.metaData.name ?: it.id }.toTypedArray()) { _, i -> addonOptions(mine[i]) }
+                .setNegativeButton("Close", null).show()
+        }, { toast("Couldn't list add-ons") })
+    }
+
+    private fun addonOptions(ext: org.mozilla.geckoview.WebExtension) {
+        val name = ext.metaData.name ?: ext.id
+        val options = ext.metaData.optionsPageUrl
+        val b = AlertDialog.Builder(this).setTitle(name)
+            .setNeutralButton("Remove") { _, _ ->
+                confirm("Remove $name?") {
+                    app.runtime.webExtensionController.uninstall(ext).accept({ toast("Removed $name") }, { toast("Couldn't remove $name") })
+                }
+            }
+            .setNegativeButton("Close", null)
+        if (options != null) b.setPositiveButton("Settings") { _, _ -> openInTab(options) }
+        b.show()
     }
 
     private fun openInTab(url: String) {

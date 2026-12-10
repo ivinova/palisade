@@ -32,11 +32,11 @@ Open one with `open_url http://localhost:8765/permissions.html`.
 
 ## Checks
 
-**Site permissions:** tap a button and expect the dialog `localhost wants to use your camera` (`ui`).
+**Site permissions:** tap a button and expect the dialog `Use your camera?` with Allow / This time / Block (`ui`).
 - Allow should give `MEDIA OK`; Block should give `MEDIA FAIL NotAllowedError`.
 - For location, Android's own dialog follows the first time (`tap_text "While using the app"`).
 - A second Location tap must not ask again.
-- Settings → Privacy → Site permissions lists `localhost: location allowed`; tapping it forgets it.
+- Settings → Site permissions lists `localhost:8765` with `Location allowed`. Tapping it and confirming forgets it.
 - The emulator has no GPS fix, so `LOC FAIL 3` (timeout) after Allow is expected. Check that Palisade
   registered with the location service: `adb shell dumpsys location | grep palisade`.
 

@@ -209,7 +209,7 @@ class CustomTabActivity : BaseActivity() {
 
     private fun attach() {
         session.promptDelegate = prompts
-        session.permissionDelegate = sitePermissions
+        session.permissionDelegate = sitePermissions.delegate(private = false)
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onLocationChange(
                 session: GeckoSession, url: String?,
@@ -226,7 +226,7 @@ class CustomTabActivity : BaseActivity() {
             override fun onLoadRequest(session: GeckoSession, request: GeckoSession.NavigationDelegate.LoadRequest): GeckoResult<AllowOrDeny>? {
                 val scheme = Uri.parse(request.uri).scheme?.lowercase() ?: return null
                 if (scheme in setOf("http", "https", "about", "data", "blob")) return null
-                openExternal(request.uri) { session.loadUri(it) }
+                openExternal(request.uri, request.hasUserGesture) { session.loadUri(it) }
                 return GeckoResult.fromValue(AllowOrDeny.DENY)
             }
 

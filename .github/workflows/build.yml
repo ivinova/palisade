@@ -93,7 +93,11 @@ jobs:
             exit 1
           fi
 
-          publish "v$name" "Palisade $name" "Built from ${GITHUB_SHA}.
+          # This version's section of CHANGELOG.md (between its "## [x.y.z]" heading and the next "## ").
+          changes=$(awk -v v="## [$name]" 'index($0, v) == 1 {f=1; next} /^## /{f=0} f' CHANGELOG.md)
+          publish "v$name" "Palisade $name" "${changes:+$changes
+
+          }Built from ${GITHUB_SHA}.
 
           $pick" "--latest"
           publish latest "Palisade (latest build)" "Palisade $name, built from ${GITHUB_SHA}. The in-app updater reads this release.

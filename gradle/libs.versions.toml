@@ -2,7 +2,7 @@
 
 [versions]
 agp = "9.5.3"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 # Open-ended on purpose: every build uses the newest GeckoView release, so engine security fixes ship
 # without touching this file. Mozilla publishes GeckoView only for the current Firefox release (there is
 # no ESR line), so a range capped at one major version stops getting fixes within weeks. When a new major

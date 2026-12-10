@@ -5,7 +5,9 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -41,7 +43,18 @@ class MediaService : Service() {
         private var focus: AudioFocusRequest? = null
         private var pausedForTransientLoss = false
 
+        /** Headphones unplugged / Bluetooth disconnected: pause instead of blasting out of the speaker. */
+        private val noisy = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) { media?.pause() }
+        }
+        private var noisyRegistered = false
+
         private fun syncFocus(app: Context) {
+            if (playing != noisyRegistered) {
+                if (playing) app.registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+                else app.unregisterReceiver(noisy)
+                noisyRegistered = playing
+            }
             val am = app.getSystemService(AudioManager::class.java)
             if (playing && focus == null) {
                 val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)

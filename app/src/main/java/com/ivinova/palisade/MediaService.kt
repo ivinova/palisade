@@ -5,8 +5,13 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -30,9 +35,58 @@ class MediaService : Service() {
         var playing = false
         private var running = false
 
+        /**
+         * Audio focus: Android's "only one player at a time" rule. Taking it when we start playing makes
+         * Spotify & co. pause; losing it (another app starts playing) pauses us. A short interruption
+         * (a call, navigation prompt) pauses and resumes afterwards; ducking is left to the system.
+         */
+        private var focus: AudioFocusRequest? = null
+        private var pausedForTransientLoss = false
+
+        /** Headphones unplugged / Bluetooth disconnected: pause instead of blasting out of the speaker. */
+        private val noisy = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) { media?.pause() }
+        }
+        private var noisyRegistered = false
+
+        private fun syncFocus(app: Context) {
+            if (playing != noisyRegistered) {
+                if (playing) app.registerReceiver(noisy, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+                else app.unregisterReceiver(noisy)
+                noisyRegistered = playing
+            }
+            val am = app.getSystemService(AudioManager::class.java)
+            if (playing && focus == null) {
+                val req = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(
+                        AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build()
+                    )
+                    .setOnAudioFocusChangeListener { change ->
+                        when (change) {
+                            AudioManager.AUDIOFOCUS_LOSS -> {
+                                pausedForTransientLoss = false
+                                media?.pause()
+                                am.abandonAudioFocusRequest(focus ?: return@setOnAudioFocusChangeListener)
+                                focus = null
+                            }
+                            AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> if (playing) { pausedForTransientLoss = true; media?.pause() }
+                            AudioManager.AUDIOFOCUS_GAIN -> if (pausedForTransientLoss) { pausedForTransientLoss = false; media?.play() }
+                        }
+                    }
+                    .build()
+                if (am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) focus = req
+            } else if (!playing && !pausedForTransientLoss && focus != null) {
+                // Paused or stopped by the user: hand focus back so the other app may resume.
+                am.abandonAudioFocusRequest(focus!!)
+                focus = null
+            }
+        }
+
         /** Called whenever playback state changes. Starts, updates or stops the service. */
         fun update(ctx: Context) {
             val app = ctx.applicationContext
+            syncFocus(app)
             if (media == null) {
                 if (running) app.stopService(Intent(app, MediaService::class.java))
                 return

@@ -151,6 +151,7 @@ class App : Application(), DefaultLifecycleObserver {
         installBgPlay(ctl)
         installSponsorBlock(ctl)
         if (prefs.getBoolean("unhook", false)) setUnhook(true, ctl)
+        setHidePosts(prefs.getBoolean("hide_posts", false), ctl)
         ctl.list().accept({ list ->
             val existing = list?.firstOrNull { it.id == UBLOCK_ID }
             if (existing != null && !existing.isBuiltIn) ready(ctl, existing)  // already installed from AMO
@@ -260,6 +261,20 @@ class App : Application(), DefaultLifecycleObserver {
             ctl.setAllowedInPrivateBrowsing(ext, true).accept({ e -> if (e != null) unhook = e },
                 { t -> Log.w(TAG, "Unhook private mode", t) })
         }
+    }
+
+    /**
+     * Hides YouTube community posts (Unhook has no switch for them). A tiny built-in add-on of CSS rules,
+     * enabled or disabled to follow the setting; works with or without Unhook.
+     */
+    fun setHidePosts(on: Boolean, ctl: WebExtensionController = runtime.webExtensionController) {
+        prefs.edit().putBoolean("hide_posts", on).apply()
+        ctl.ensureBuiltIn("resource://android/assets/extensions/hideposts/", "hideposts@palisade.ivinova").accept({ ext ->
+            if (ext == null) return@accept
+            if (!ext.metaData.allowedInPrivateBrowsing) ctl.setAllowedInPrivateBrowsing(ext, true)
+            if (on && !ext.metaData.enabled) ctl.enable(ext, WebExtensionController.EnableSource.USER)
+            if (!on && ext.metaData.enabled) ctl.disable(ext, WebExtensionController.EnableSource.USER)
+        }, { t -> Log.e(TAG, "hide posts add-on failed", t) })
     }
 
     /**

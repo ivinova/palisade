@@ -74,7 +74,7 @@ class LockActivity : AppCompatActivity() {
             topMargin = (16 * dp).toInt()
         })
         if (biometricUsable()) {
-            root.addView(Button(this, null, com.google.android.material.R.attr.borderlessButtonStyle).apply {
+            root.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
                 text = "Use fingerprint / face"
                 setOnClickListener { showBiometric() }
             })

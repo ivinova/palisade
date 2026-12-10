@@ -144,21 +144,26 @@ class SettingsActivity : BaseActivity() {
             }
         }
 
+        switch("Hide community posts", "Remove channel posts from feeds, search and channel pages", p.getBoolean("hide_posts", false)) {
+            app.setHidePosts(it)
+        }
+
         header("Updates")
         item("Check for updates", "Installed: version ${AppUpdater.installedVersionName(this)}") { Updater.palisade.check(this) }
         switch("Check automatically", "Once a day when Palisade opens", AppUpdater.autoEnabled(this)) {
             AppUpdater.setAutoEnabled(this, it)
         }
 
-        header("Camera & microphone")
+        header("Site permissions")
         val sites = SitePermissions.sites(this)
-        if (sites.isEmpty()) item("No sites yet", "Sites you allow or block appear here") {}
-        sites.forEach { (origin, camera, mic) ->
+        if (sites.isEmpty()) item("No sites yet", "Sites you allow or block (camera, microphone, location) appear here") {}
+        sites.forEach { (origin, camera, mic, location) ->
             fun word(v: Boolean?) = if (v == true) "allowed" else "blocked"
-            val subtitle = listOfNotNull(camera?.let { "Camera ${word(it)}" }, mic?.let { "Microphone ${word(it)}" })
-                .joinToString(" · ")
+            val subtitle = listOfNotNull(
+                camera?.let { "Camera ${word(it)}" }, mic?.let { "Microphone ${word(it)}" }, location?.let { "Location ${word(it)}" },
+            ).joinToString(" · ")
             item(origin.substringAfter("://"), "$subtitle · tap to forget") {
-                confirm("Forget camera & microphone choices for ${origin.substringAfter("://")}? It will ask again.") {
+                confirm("Forget permission choices for ${origin.substringAfter("://")}? It will ask again.") {
                     SitePermissions.forget(this, origin); render()
                 }
             }

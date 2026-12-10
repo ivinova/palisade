@@ -1,0 +1,15 @@
+{
+  "manifest_version": 2,
+  "name": "Palisade: hide YouTube community posts",
+  "version": "1.0",
+  "description": "Hides YouTube community posts in feeds, on channel pages and in search. Switched on and off in Settings → YouTube.",
+  "browser_specific_settings": { "gecko": { "id": "hideposts@palisade.ivinova" } },
+  "content_scripts": [
+    {
+      "matches": ["*://www.youtube.com/*", "*://m.youtube.com/*"],
+      "css": ["hideposts.css"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}

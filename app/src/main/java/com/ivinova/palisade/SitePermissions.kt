@@ -6,13 +6,15 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate
+import org.mozilla.geckoview.GeckoSession.PermissionDelegate.ContentPermission
 import org.mozilla.geckoview.GeckoSession.PermissionDelegate.MediaSource
 
 /**
- * Camera and microphone, asked per site like Brave and Chrome: "Allow" and "Block" are remembered for the
- * site, "This time" isn't. Settings → Camera & microphone lists remembered sites and forgets them.
+ * Camera, microphone and location, asked per site like Brave and Chrome: "Allow" and "Block" are remembered for the
+ * site, "This time" isn't. Settings → Site permissions lists remembered sites and forgets them.
  *
  * Private tabs keep their own answers in memory only, gone once the last private tab closes. They do follow
  * a site you blocked in a normal tab, never one you allowed.
@@ -22,6 +24,11 @@ class SitePermissions(private val act: BaseActivity) {
         private const val PREFS = "site_permissions"
         const val CAMERA = "camera"
         const val MIC = "microphone"
+        const val LOCATION = "location"
+        private val ANDROID_OK = setOf(
+            Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO,
+            Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION,
+        )
 
         private val privateChoices = mutableMapOf<String, Boolean>()
 
@@ -47,13 +54,15 @@ class SitePermissions(private val act: BaseActivity) {
             else prefs(ctx).edit().apply { kinds.forEach { putBoolean("$origin|$it", allow) } }.apply()
         }
 
-        /** Remembered sites, each with its camera and microphone choice (null: not asked yet). */
-        fun sites(ctx: Context): List<Triple<String, Boolean?, Boolean?>> =
+        /** A remembered site and its choices (null: not asked yet). */
+        data class Site(val origin: String, val camera: Boolean?, val mic: Boolean?, val location: Boolean?)
+
+        fun sites(ctx: Context): List<Site> =
             prefs(ctx).all.keys.map { it.substringBeforeLast('|') }.distinct().sorted()
-                .map { Triple(it, saved(ctx, it, CAMERA), saved(ctx, it, MIC)) }
+                .map { Site(it, saved(ctx, it, CAMERA), saved(ctx, it, MIC), saved(ctx, it, LOCATION)) }
 
         fun forget(ctx: Context, origin: String) =
-            prefs(ctx).edit().remove("$origin|$CAMERA").remove("$origin|$MIC").apply()
+            prefs(ctx).edit().remove("$origin|$CAMERA").remove("$origin|$MIC").remove("$origin|$LOCATION").apply()
 
         /** The last private tab closed. */
         fun forgetPrivate() = privateChoices.clear()
@@ -68,16 +77,30 @@ class SitePermissions(private val act: BaseActivity) {
     }
 
     fun delegate(private: Boolean) = object : PermissionDelegate {
-        /** Gecko needs Android's camera / microphone permission first: Android asks once for all of Palisade. */
+        /** Gecko needs Android's camera / microphone / location permission first: Android asks once for all of Palisade. */
         override fun onAndroidPermissionsRequest(session: GeckoSession, permissions: Array<String>?, callback: PermissionDelegate.Callback) {
             val wanted = permissions.orEmpty().toList()
-            if (wanted.isEmpty() || wanted.any { it != Manifest.permission.CAMERA && it != Manifest.permission.RECORD_AUDIO }) {
+            if (wanted.isEmpty() || wanted.any { it !in ANDROID_OK }) {
                 callback.reject(); return
             }
             if (wanted.all { act.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) { callback.grant(); return }
             pendingAndroid?.reject()
             pendingAndroid = callback
             androidLauncher.launch(wanted.toTypedArray())
+        }
+
+        /** Location, asked per site like camera and microphone. Other content permissions keep the engine's default. */
+        override fun onContentPermissionRequest(session: GeckoSession, perm: ContentPermission): GeckoResult<Int>? {
+            if (perm.permission != PermissionDelegate.PERMISSION_GEOLOCATION) return super.onContentPermissionRequest(session, perm)
+            fun value(allow: Boolean) = if (allow) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY
+            val origin = origin(perm.uri)
+            choice(act, origin, LOCATION, private)?.let { return GeckoResult.fromValue(value(it)) }
+            val result = GeckoResult<Int>()
+            ask("Share your location?", "${Uri.parse(perm.uri).host ?: origin} wants to know your location.") { allow, keep ->
+                if (keep) remember(act, origin, listOf(LOCATION), allow, private)
+                result.complete(value(allow))
+            }
+            return result
         }
 
         override fun onMediaPermissionRequest(
@@ -104,20 +127,24 @@ class SitePermissions(private val act: BaseActivity) {
                 camera != null -> "your camera"
                 else -> "your microphone"
             }
-            var answered = false
-            fun answer(allow: Boolean, keep: Boolean) {
-                answered = true
+            ask("Use $what?", "${Uri.parse(uri).host ?: origin} wants to use $what.") { allow, keep ->
                 if (keep) remember(act, origin, kinds, allow, private)
                 if (allow) callback.grant(camera, mic) else callback.reject()
             }
-            AlertDialog.Builder(act)
-                .setTitle("Use $what?")
-                .setMessage("${Uri.parse(uri).host ?: origin} wants to use $what.")
-                .setPositiveButton("Allow") { _, _ -> answer(allow = true, keep = true) }
-                .setNeutralButton("This time") { _, _ -> answer(allow = true, keep = false) }
-                .setNegativeButton("Block") { _, _ -> answer(allow = false, keep = true) }
-                .setOnDismissListener { if (!answered) callback.reject() }
-                .show()
         }
+    }
+
+    /** Allow (remembered) / This time / Block (remembered). Closing the dialog blocks, this time only. */
+    private fun ask(title: String, message: String, done: (allow: Boolean, keep: Boolean) -> Unit) {
+        var answered = false
+        fun answer(allow: Boolean, keep: Boolean) { answered = true; done(allow, keep) }
+        AlertDialog.Builder(act)
+            .setTitle(title)
+            .setMessage(message)
+            .setPositiveButton("Allow") { _, _ -> answer(allow = true, keep = true) }
+            .setNeutralButton("This time") { _, _ -> answer(allow = true, keep = false) }
+            .setNegativeButton("Block") { _, _ -> answer(allow = false, keep = true) }
+            .setOnDismissListener { if (!answered) done(false, false) }
+            .show()
     }
 }

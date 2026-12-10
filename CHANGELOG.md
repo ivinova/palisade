@@ -4,7 +4,7 @@ What changed in each Palisade release, newest first. Add a line under **Unreleas
 to release, rename it to the new version (matching `versionName` in `app/build.gradle.kts`). The release
 workflow copies that version's section into the GitHub release notes.
 
-## Unreleased
+## [1.3.0] - 2026-12-10
 
 - Private mode redesigned: private tabs keep their history and logins instead of wiping them. Both stay in
   private tabs, behind the lock, and normal tabs never see them.

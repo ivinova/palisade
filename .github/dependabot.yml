@@ -1,0 +1,26 @@
+# Dependabot checks daily for newer library and action versions and opens a PR for each.
+# Patch updates are grouped into one PR per ecosystem (branch name contains "/patch-"), which
+# build.yml merges by itself once the build passes. Minor and major updates wait for a human.
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: /
+    schedule:
+      interval: daily
+      time: "04:00"
+    open-pull-requests-limit: 10
+    groups:
+      patch:
+        update-types: [patch]
+      androidx:
+        patterns: ["androidx.*"]
+        update-types: [minor]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: daily
+      time: "04:00"
+    groups:
+      patch:
+        update-types: [patch]

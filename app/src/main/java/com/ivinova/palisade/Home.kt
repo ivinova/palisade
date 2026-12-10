@@ -79,7 +79,7 @@ class Home(
     fun refresh() {
         items = db.bookmarks(private = private)
         // Only private tabs get a line under the title; ad blocking speaks for itself (details are behind the shield).
-        subtitle.text = "Private tab: no history is saved, and cookies are cleared when you close it."
+        subtitle.text = "Private tab: history and logins stay in private tabs, apart from your normal browsing."
         subtitle.isVisible = private
         grid.removeAllViews()
         items.forEach { grid.addView(tile(it)) }

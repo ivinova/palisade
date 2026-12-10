@@ -84,7 +84,7 @@ class SettingsActivity : BaseActivity() {
 
         header("Private tabs")
         val enabled = Lock.enabled(p)
-        switch("Lock private tabs", "Ask for your password before showing private tabs and private bookmarks", enabled) { on ->
+        switch("Lock private tabs", "Ask for your password before showing private tabs, private history and private bookmarks", enabled) { on ->
             if (on) setPasswordDialog() else confirmPassword { Lock.disable(p); app.locked = false; render() }
         }
         if (enabled) {
@@ -105,12 +105,16 @@ class SettingsActivity : BaseActivity() {
             }
         }
         if (PasswordAutofill.enabled(p)) {
-            switch("Password manager in private tabs", "It can see the site and may save the login, which outlasts the private tab", PasswordAutofill.enabledInPrivate(p)) {
+            switch("Password manager in private tabs", "It can see the site and may save the login outside Palisade", PasswordAutofill.enabledInPrivate(p)) {
                 p.edit().putBoolean("autofill_private", it).apply()
             }
         }
         switch("Close private tabs when leaving Palisade", "Off: they stay until you exit Palisade. On: they close as soon as you switch away or lock the phone", p.getBoolean("private_close_on_leave", false)) {
             p.edit().putBoolean("private_close_on_leave", it).apply()
+        }
+        item("Clear private data", "Private history from the last hour, the last 7 days or all time. All time also signs you out of private sites") {
+            // Behind the password like the rest of private mode, so nobody else can wipe it.
+            if (Lock.enabled(p)) confirmPassword { ClearData.ask(this, private = true) } else ClearData.ask(this, private = true)
         }
         switch("Hide in recent apps", "Blank preview in the app switcher and block screenshots", p.getBoolean("secure", false)) {
             p.edit().putBoolean("secure", it).apply(); applySecure()
@@ -170,10 +174,10 @@ class SettingsActivity : BaseActivity() {
         }
 
         header("Privacy")
-        item("Clear history") {
-            confirm("Clear all browsing history?") { app.db.clearHistory(); toast("History cleared") }
+        item("Clear history", "The last hour, the last 7 days or all time. Private history is cleared under Private tabs") {
+            ClearData.ask(this, private = false)
         }
-        item("Clear cookies & cache", "Signs you out of websites") {
+        item("Clear cookies & cache", "Signs you out of websites, in normal and private tabs") {
             confirm("Clear cookies, logins and cached files?") {
                 app.runtime.storageController.clearData(
                     StorageController.ClearFlags.COOKIES or StorageController.ClearFlags.ALL_CACHES or

@@ -146,7 +146,7 @@ class TabSwitcher(
         done.typeface = Typeface.DEFAULT_BOLD
         closeAll.visibility = if (shown.isEmpty()) View.INVISIBLE else View.VISIBLE
         emptyText.setTextColor(if (private) 0xB3FFFFFF.toInt() else color(R.color.palisade_muted))
-        emptyText.text = if (private) "No private tabs.\nPrivate tabs keep no history, and their cookies are cleared when you close them."
+        emptyText.text = if (private) "No private tabs.\nPrivate tabs keep their own history and logins, apart from your normal tabs."
             else "No open tabs."
         emptyText.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
     }

@@ -4,6 +4,14 @@ What changed in each Palisade release, newest first. Add a line under **Unreleas
 to release, rename it to the new version (matching `versionName` in `app/build.gradle.kts`). The release
 workflow copies that version's section into the GitHub release notes.
 
+## [1.3.0] - 2026-12-10
+
+- Private mode redesigned: private tabs keep their history and logins instead of wiping them. Both stay in
+  private tabs, behind the lock, and normal tabs never see them.
+- Clear history from the last hour, the last 7 days or all time. For private data, all time also signs you out
+  of private sites. Find it under History → ⋮ or Settings → Private tabs.
+- Add-ons now also run in private tabs.
+
 ## [1.2.1] - 2026-12-10
 
 - Location is asked per site like camera and microphone (Allow / This time / Block). Remembered choices are

@@ -100,6 +100,7 @@ class BrowserActivity : BaseActivity() {
     private var layoutKey = ""
 
     private val prompts = Prompts(this)
+    private val sitePermissions = SitePermissions(this)
     private val tabs get() = app.tabs
     private var current: Tab? = null
     private var fullScreen = false
@@ -394,6 +395,7 @@ class BrowserActivity : BaseActivity() {
     private fun attach(tab: Tab) {
         val s = tab.session
         s.promptDelegate = prompts
+        s.permissionDelegate = sitePermissions
 
         s.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onLocationChange(

@@ -75,6 +75,7 @@ class CustomTabActivity : BaseActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var session: GeckoSession
     private val prompts = Prompts(this)
+    private val sitePermissions = SitePermissions(this)
 
     private var url = ""
     private var title = ""
@@ -208,6 +209,7 @@ class CustomTabActivity : BaseActivity() {
 
     private fun attach() {
         session.promptDelegate = prompts
+        session.permissionDelegate = sitePermissions
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onLocationChange(
                 session: GeckoSession, url: String?,

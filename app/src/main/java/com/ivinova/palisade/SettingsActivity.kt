@@ -12,6 +12,7 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SwitchCompat
 import com.ivinova.palisade.update.AppUpdater
+import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.StorageController
 import kotlin.concurrent.thread
 
@@ -152,6 +153,7 @@ class SettingsActivity : BaseActivity() {
         }
 
         header("Privacy")
+        item("Site permissions", "Sites you allowed or blocked from using your location") { sitePermissions() }
         item("Clear history") {
             confirm("Clear all browsing history?") { app.db.clearHistory(); toast("History cleared") }
         }
@@ -164,6 +166,27 @@ class SettingsActivity : BaseActivity() {
                 toast("Cleared")
             }
         }
+    }
+
+    /** Remembered location answers; tap one to forget it, so the site asks again. */
+    private fun sitePermissions() {
+        app.runtime.storageController.getAllPermissions().accept({ all ->
+            val list = all.orEmpty().filter {
+                it.permission == GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION &&
+                    it.value != GeckoSession.PermissionDelegate.ContentPermission.VALUE_PROMPT
+            }
+            if (list.isEmpty()) { toast("No sites have asked yet"); return@accept }
+            val labels = list.map {
+                val v = if (it.value == GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW) "allowed" else "blocked"
+                "${android.net.Uri.parse(it.uri).host ?: it.uri}: location $v"
+            }.toTypedArray()
+            AlertDialog.Builder(this).setTitle("Tap a site to forget it")
+                .setItems(labels) { _, i ->
+                    app.runtime.storageController.setPermission(list[i], GeckoSession.PermissionDelegate.ContentPermission.VALUE_PROMPT)
+                    toast("Forgotten: the site will ask again")
+                }
+                .setNegativeButton("Close", null).show()
+        }, { toast("Couldn't read site permissions") })
     }
 
     private fun openInTab(url: String) {

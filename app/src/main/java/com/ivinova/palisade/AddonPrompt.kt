@@ -1,6 +1,5 @@
 package com.ivinova.palisade
 
-import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -9,8 +8,9 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.WebExtension
 
 /**
- * Asks before an add-on is installed, the way Firefox does: what it can do, and whether it may run in
- * private tabs. Without this a website could add an add-on to Palisade without you knowing.
+ * Asks before an add-on is installed, the way Firefox does: what it can do. Without this a website could add an
+ * add-on to Palisade without you knowing. Private tabs are a separate container rather than Gecko's private
+ * browsing, so add-ons run in them too; the prompt says so instead of offering a choice Gecko can't enforce.
  */
 object AddonPrompt {
     val DENY = WebExtension.PermissionPromptResponse(false, false, false)
@@ -78,15 +78,13 @@ object AddonPrompt {
         a.runOnUiThread {
             if (a.isFinishing || a.isDestroyed) { result.complete(DENY); return@runOnUiThread }
             val pad = (20 * a.resources.displayMetrics.density).toInt()
-            val private = CheckBox(a).apply { text = "Allow in private tabs" }
             val box = LinearLayout(a).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(pad, pad / 2, pad, 0)
                 addView(TextView(a).apply {
-                    text = describe(permissions, origins) + "\n\nOnly add add-ons you trust."
+                    text = describe(permissions, origins) + "\n\nIt also runs in private tabs. Only add add-ons you trust."
                     textSize = 15f
                 })
-                addView(private)
             }
             var answered = false
             AlertDialog.Builder(a)
@@ -94,7 +92,7 @@ object AddonPrompt {
                 .setView(box)
                 .setPositiveButton("Add") { _, _ ->
                     answered = true
-                    result.complete(WebExtension.PermissionPromptResponse(true, private.isChecked, false))
+                    result.complete(WebExtension.PermissionPromptResponse(true, false, false))
                 }
                 .setNegativeButton("Cancel", null)
                 .setOnDismissListener { if (!answered) result.complete(DENY) }

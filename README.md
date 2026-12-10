@@ -46,8 +46,11 @@ Requires Android 10 or newer.
   settings or remove them under **Settings → Add-ons**.
 
 **Private tabs**
-- Private tabs keep no history and wipe their cookies when they close. Their toolbar is purple, so you always
-  know which kind of tab you're in.
+- Private tabs are a separate world: their history and logins stay, but only private tabs see them, and normal
+  tabs never share their cookies. Their toolbar is purple, so you always know which kind of tab you're in.
+- **Private history** is only shown in private tabs, behind the lock.
+- **Clear private data** from the last hour, the last 7 days or all time (History → ⋮, or Settings → Private tabs).
+  All time also signs you out of every private site.
 - **Lock private tabs** behind a password, with fingerprint or face unlock as an option. Choose how long until they
   lock again, from immediately to an hour. Only a salted PBKDF2 hash of the password is stored.
 - **Private bookmarks**: bookmarks saved from a private tab only appear in private tabs.

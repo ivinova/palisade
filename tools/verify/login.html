@@ -1,0 +1,9 @@
+<!doctype html><meta name=viewport content="width=device-width"><title>Palisade login test</title>
+<style>button{font-size:24px;margin:8px;padding:12px;width:90%}#out{font:20px monospace}</style>
+<button onclick="document.cookie='login=yes; max-age=31536000';localStorage.login='yes';show()">Log in</button>
+<div id=out></div>
+<script>
+// A pretend login: a cookie and localStorage. Shows whether this tab sees it.
+function show(){out.textContent=(document.cookie.includes('login=yes')?'COOKIE yes':'COOKIE no')+' / '+(localStorage.login==='yes'?'STORAGE yes':'STORAGE no')}
+show();
+</script>

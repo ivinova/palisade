@@ -8,13 +8,13 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 /**
- * The app lock only guards private things: private tabs and private bookmarks. Normal tabs and bookmarks
+ * The app lock only guards private things: private tabs, private history and private bookmarks. Normal tabs and bookmarks
  * open without a password. Screens that show private things override [showsPrivate].
  */
 open class BaseActivity : AppCompatActivity() {
     val app get() = application as App
 
-    /** True while this screen shows private tabs or private bookmarks. */
+    /** True while this screen shows private tabs, private history or private bookmarks. */
     open val showsPrivate: Boolean get() = false
 
     override fun onResume() {

@@ -27,6 +27,7 @@ boot; serve; install                           # emulator up, test pages on :876
 |---|---|---|
 | `permissions.html` | Camera / Microphone / Location buttons | `MEDIA OK video`, `MEDIA FAIL NotAllowedError`, `LOC OK`, `LOC FAIL n` |
 | `audio.html` | Play button with a generated tone | `PLAYING` / `PAUSED` |
+| `login.html` | Pretend login (cookie + localStorage) for private/normal isolation | `COOKIE yes / STORAGE yes` or `no` |
 
 Open one with `open_url http://localhost:8765/permissions.html`.
 
@@ -49,6 +50,11 @@ Open one with `open_url http://localhost:8765/permissions.html`.
 **YouTube add-ons (hide community posts, Unhook fixes):** these need youtube.com.
 - Open a channel's posts page (`https://m.youtube.com/@<channel>/posts`) and wait about 30 s.
 - Take a screenshot with the setting off and one with it on, then compare.
+
+**Private mode:** log in on `login.html` in a private tab (⋮ → New private tab, type the address, tap the
+keyboard's Go key; `input keyevent ENTER` doesn't submit). A normal tab (`open_url`) must show `COOKIE no`.
+After `am force-stop` a new private tab must still show `COOKIE yes`. History → ⋮ → Clear private data → All time
+must turn it to `no`, leave normal logins alone, and History in a private tab lists only private pages.
 
 ## Report
 

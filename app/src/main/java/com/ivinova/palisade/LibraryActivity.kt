@@ -21,14 +21,15 @@ import androidx.appcompat.app.AlertDialog
 
 /** History, bookmarks or downloads list. Tapping a page returns its URL to the browser. */
 class LibraryActivity : BaseActivity() {
-    /** Opened from a private tab, this screen lists your private bookmarks. */
+    /** Opened from a private tab, this screen lists your private history and private bookmarks. */
     override val showsPrivate get() = intent.getBooleanExtra(EXTRA_PRIVATE, false)
+    private val private get() = showsPrivate
 
     companion object {
         const val EXTRA_MODE = "mode"
         const val EXTRA_URL = "url"
         const val EXTRA_NEW_TAB = "new_tab"
-        /** Opened from a private tab: the Bookmarks list also shows private bookmarks. */
+        /** Opened from a private tab: History shows the private history, Bookmarks also the private bookmarks. */
         const val EXTRA_PRIVATE = "private"
         const val HISTORY = "history"
         const val BOOKMARKS = "bookmarks"
@@ -44,7 +45,7 @@ class LibraryActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         mode = intent.getStringExtra(EXTRA_MODE) ?: HISTORY
-        title = when (mode) { BOOKMARKS -> "Bookmarks"; DOWNLOADS -> "Downloads"; else -> "History" }
+        title = when (mode) { BOOKMARKS -> "Bookmarks"; DOWNLOADS -> "Downloads"; else -> if (private) "Private history" else "History" }
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
         val dp = resources.displayMetrics.density
@@ -62,7 +63,7 @@ class LibraryActivity : BaseActivity() {
         root.addView(search)
         empty = TextView(this).apply {
             gravity = Gravity.CENTER; alpha = 0.6f
-            text = when (mode) { BOOKMARKS -> "No bookmarks yet.\nUse ⋮ → Add bookmark."; DOWNLOADS -> "No downloads yet."; else -> "No history yet." }
+            text = when (mode) { BOOKMARKS -> "No bookmarks yet.\nUse ⋮ → Add bookmark."; DOWNLOADS -> "No downloads yet."; else -> if (private) "No private history yet." else "No history yet." }
             setPadding(0, (48 * dp).toInt(), 0, 0)
         }
         root.addView(empty)
@@ -83,9 +84,9 @@ class LibraryActivity : BaseActivity() {
     private fun reload() {
         val q = search.text.toString().trim()
         items = when (mode) {
-            BOOKMARKS -> app.db.bookmarks(q, private = intent.getBooleanExtra(EXTRA_PRIVATE, false))
+            BOOKMARKS -> app.db.bookmarks(q, private)
             DOWNLOADS -> app.db.downloads(q)
-            else -> app.db.history(q)
+            else -> app.db.history(q, private)
         }
         empty.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
         list.adapter = object : ArrayAdapter<Db.Entry>(this, android.R.layout.simple_list_item_2, android.R.id.text1, items) {
@@ -94,7 +95,7 @@ class LibraryActivity : BaseActivity() {
                 val e = items[position]
                 val when_ = DateUtils.getRelativeTimeSpanString(e.time)
                 v.findViewById<TextView>(android.R.id.text1).apply {
-                    text = (if (e.private) "🕶 " else "") + e.title.ifEmpty { e.url }; maxLines = 1
+                    text = (if (e.private && mode == BOOKMARKS) "🕶 " else "") + e.title.ifEmpty { e.url }; maxLines = 1
                 }
                 v.findViewById<TextView>(android.R.id.text2).apply {
                     maxLines = 1
@@ -157,7 +158,7 @@ class LibraryActivity : BaseActivity() {
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        if (mode == HISTORY) menu.add(0, 1, 0, "Clear all")
+        if (mode == HISTORY) menu.add(0, 1, 0, if (private) "Clear private data…" else "Clear history…")
         if (mode == DOWNLOADS) menu.add(0, 2, 0, "System downloads")
         return true
     }
@@ -165,9 +166,7 @@ class LibraryActivity : BaseActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> finish()
-            1 -> AlertDialog.Builder(this).setTitle("Clear all history?")
-                .setPositiveButton("Clear") { _, _ -> app.db.clearHistory(); reload() }
-                .setNegativeButton("Cancel", null).show()
+            1 -> ClearData.ask(this, private) { reload() }
             2 -> runCatching { startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)) }
             else -> return super.onOptionsItemSelected(item)
         }

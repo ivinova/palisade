@@ -45,6 +45,12 @@ class App : Application(), DefaultLifecycleObserver {
         // when the user switches it on in Settings → YouTube.
         const val UNHOOK_ID = "myallychou@gmail.com"
         const val UNHOOK_AMO = "https://addons.mozilla.org/firefox/downloads/latest/youtube-recommended-videos/latest.xpi"
+
+        /**
+         * Private tabs run in their own Gecko container instead of Gecko's private browsing: cookies, logins and
+         * site data persist, but only private tabs see them. Settings → Private tabs → Clear private data wipes it.
+         */
+        const val PRIVATE_CONTEXT = "palisade-private"
     }
 
     lateinit var prefs: SharedPreferences

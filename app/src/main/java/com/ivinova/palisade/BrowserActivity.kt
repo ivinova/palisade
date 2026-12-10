@@ -308,8 +308,10 @@ class BrowserActivity : BaseActivity() {
 
     // ---------------------------------------------------------------- tabs
 
-    private fun createSession(private: Boolean) =
-        GeckoSession(GeckoSessionSettings.Builder().usePrivateMode(private).build())
+    /** Private tabs share one container: logged in there means logged in in every private tab, and nowhere else. */
+    private fun createSession(private: Boolean) = GeckoSession(
+        GeckoSessionSettings.Builder().apply { if (private) contextId(App.PRIVATE_CONTEXT) }.build()
+    )
 
     private fun newTab(
         url: String?, private: Boolean, select: Boolean = true, lazy: Boolean = false, index: Int = tabs.size,
@@ -460,7 +462,7 @@ class BrowserActivity : BaseActivity() {
         s.contentDelegate = object : ContentDelegate {
             override fun onTitleChange(session: GeckoSession, title: String?) {
                 tab.title = title ?: ""
-                if (!tab.private && tab.url.startsWith("http") && tab.title.isNotEmpty()) app.db.setTitle(tab.url, tab.title)
+                if (tab.url.startsWith("http") && tab.title.isNotEmpty()) app.db.setTitle(tab.url, tab.title, tab.private)
             }
 
             override fun onFullScreen(session: GeckoSession, fullScreen: Boolean) {
@@ -533,8 +535,8 @@ class BrowserActivity : BaseActivity() {
             override fun onVisited(session: GeckoSession, url: String, lastVisitedURL: String?, flags: Int): GeckoResult<Boolean> {
                 val top = flags and GeckoSession.HistoryDelegate.VISIT_TOP_LEVEL != 0
                 val redirect = flags and GeckoSession.HistoryDelegate.VISIT_REDIRECT_SOURCE != 0
-                if (tab.private || !top || redirect || !url.startsWith("http")) return GeckoResult.fromValue(false)
-                app.db.addVisit(url)
+                if (!top || redirect || !url.startsWith("http")) return GeckoResult.fromValue(false)
+                app.db.addVisit(url, tab.private)
                 return GeckoResult.fromValue(true)
             }
         }
@@ -1092,7 +1094,7 @@ class BrowserActivity : BaseActivity() {
         if (host != null && (host.endsWith("youtube.com") || host == "youtu.be") && app.sponsorBlock != null) {
             info(box, R.drawable.ic_video, "Sponsors skipped", "SponsorBlock skips sponsor segments in videos", R.color.palisade_accent)
         }
-        if (t.private) info(box, R.drawable.ic_private, "Private tab", "No history is saved, and cookies are cleared when you close it", R.color.palisade_muted)
+        if (t.private) info(box, R.drawable.ic_private, "Private tab", "History and logins stay in private tabs, kept apart from your normal ones", R.color.palisade_muted)
         box.addView(divider())
         if (host != null && on) {
             sheetRow(sheet, box, R.drawable.ic_shield, "Allow ads on this site…") {

@@ -1,0 +1,16 @@
+/* Community posts: single posts, post shelves in the home/subscriptions feed, and the channel "Posts" tab. */
+ytm-backstage-post-thread-renderer,
+ytm-backstage-post-renderer,
+ytm-post-renderer,
+ytm-rich-section-renderer:has(ytm-backstage-post-thread-renderer, ytm-post-renderer),
+ytm-rich-item-renderer:has(ytm-backstage-post-thread-renderer, ytm-post-renderer),
+ytd-backstage-post-thread-renderer,
+ytd-backstage-post-renderer,
+ytd-post-renderer,
+ytd-rich-section-renderer:has(ytd-backstage-post-thread-renderer, ytd-post-renderer),
+ytd-rich-item-renderer:has(ytd-backstage-post-thread-renderer, ytd-post-renderer),
+yt-tab-shape[tab-title="Posts"],
+yt-tab-shape[tab-title="Community"],
+tp-yt-paper-tab:has(> .tab-content[aria-label="Posts"]) {
+  display: none !important;
+}

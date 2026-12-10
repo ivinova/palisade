@@ -141,6 +141,10 @@ class SettingsActivity : BaseActivity() {
             }
         }
 
+        switch("Hide community posts", "Remove channel posts from feeds, search and channel pages", p.getBoolean("hide_posts", false)) {
+            app.setHidePosts(it)
+        }
+
         header("Updates")
         item("Check for updates", "Installed: version ${AppUpdater.installedVersionName(this)}") { Updater.palisade.check(this) }
         switch("Check automatically", "Once a day when Palisade opens", AppUpdater.autoEnabled(this)) {

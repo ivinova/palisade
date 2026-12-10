@@ -1,0 +1,13 @@
+<!doctype html><meta name=viewport content="width=device-width"><title>Palisade audio test</title>
+<style>button{font-size:24px;margin:8px;padding:12px;width:90%}#out{font:20px monospace}</style>
+<button onclick="a.play()">Play</button><div id=out>idle</div>
+<script>
+// A generated 30 s tone as a WAV, so the test needs no media files.
+const sr=8000,n=sr*30,b=new ArrayBuffer(44+n*2),v=new DataView(b);let o=0;
+const s=t=>{for(const c of t)v.setUint8(o++,c.charCodeAt(0))},u32=x=>{v.setUint32(o,x,true);o+=4},u16=x=>{v.setUint16(o,x,true);o+=2};
+s('RIFF');u32(36+n*2);s('WAVEfmt ');u32(16);u16(1);u16(1);u32(sr);u32(sr*2);u16(2);u16(16);s('data');u32(n*2);
+for(let i=0;i<n;i++)u16((Math.sin(i*2*Math.PI*440/sr)*8000)&0xffff);
+const a=new Audio(URL.createObjectURL(new Blob([b],{type:'audio/wav'})));a.loop=true;
+const log=()=>{out.textContent=a.paused?'PAUSED':'PLAYING';document.title=out.textContent};
+a.onplay=a.onpause=log;
+</script>

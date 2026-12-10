@@ -13,7 +13,7 @@ import org.mozilla.geckoview.GeckoSession.PermissionDelegate.MediaSource
 
 /**
  * Lets sites use the camera, microphone and location, after asking. Location answers are remembered per
- * site by the engine (undo in Settings → Site permissions); camera/mic are asked each time, like Firefox.
+ * site (undo in Settings → Site permissions); camera/mic are asked each time, like Firefox.
  */
 class SitePermissions(private val act: BaseActivity) : PermissionDelegate {
     private var pending: PermissionDelegate.Callback? = null
@@ -38,11 +38,32 @@ class SitePermissions(private val act: BaseActivity) : PermissionDelegate {
     override fun onContentPermissionRequest(session: GeckoSession, perm: ContentPermission): GeckoResult<Int>? {
         if (perm.permission != PermissionDelegate.PERMISSION_GEOLOCATION)
             return super.onContentPermissionRequest(session, perm)
+        val site = host(perm.uri)
+        // Answers are kept per site (not for private tabs), so a site asks only once.
+        if (!perm.privateMode) remembered(act.app, site)?.let { return GeckoResult.fromValue(it.toValue()) }
         val result = GeckoResult<Int>()
-        ask("${host(perm.uri)} wants to know your location") { allow ->
-            result.complete(if (allow) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY)
+        ask("$site wants to know your location") { allow ->
+            if (!perm.privateMode) act.app.prefs.edit().putBoolean(KEY + site, allow).apply()
+            result.complete(allow.toValue())
         }
         return result
+    }
+
+    private fun Boolean.toValue() = if (this) ContentPermission.VALUE_ALLOW else ContentPermission.VALUE_DENY
+
+    companion object {
+        private const val KEY = "geo:"
+
+        private fun remembered(app: App, site: String): Boolean? =
+            if (app.prefs.contains(KEY + site)) app.prefs.getBoolean(KEY + site, false) else null
+
+        /** Remembered location answers: site → allowed. */
+        fun locationAnswers(app: App): Map<String, Boolean> = app.prefs.all
+            .filterKeys { it.startsWith(KEY) }
+            .mapNotNull { (k, v) -> (v as? Boolean)?.let { k.removePrefix(KEY) to it } }
+            .toMap().toSortedMap()
+
+        fun forget(app: App, site: String) = app.prefs.edit().remove(KEY + site).apply()
     }
 
     override fun onMediaPermissionRequest(

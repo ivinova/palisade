@@ -1,0 +1,15 @@
+<!doctype html><meta name=viewport content="width=device-width">
+<title>Palisade permission test</title>
+<style>button{font-size:24px;margin:8px;padding:12px;width:90%}#out{font:20px monospace;white-space:pre-wrap}</style>
+<button id=cam onclick="media({video:true})">Camera</button>
+<button id=mic onclick="media({audio:true})">Microphone</button>
+<button id=loc onclick="loc()">Location</button>
+<div id=out>ready</div>
+<script>
+const log = s => { out.textContent = s; document.title = s; };
+function media(c){ navigator.mediaDevices.getUserMedia(c)
+  .then(s => { log('MEDIA OK ' + s.getTracks().map(t => t.kind).join(',')); s.getTracks().forEach(t => t.stop()); })
+  .catch(e => log('MEDIA FAIL ' + e.name)); }
+function loc(){ navigator.geolocation.getCurrentPosition(p => log('LOC OK ' + p.coords.latitude.toFixed(2)),
+  e => log('LOC FAIL ' + e.code), {timeout: 15000}); }
+</script>

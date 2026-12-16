@@ -59,8 +59,12 @@ Requires Android 10 or newer.
 
 **Browsing**
 - Tabs, with a grid tab switcher. Swipe the address bar left or right to change tabs.
+- Closed a tab by mistake? Tap **Undo**, or reopen it later from **⋮ → Reopen closed tab**.
 - Your tabs reopen as you left them, back/forward history included. Private tabs are never saved. You can turn
   this off under **Settings → Tabs**.
+- **Saved passwords**: Palisade offers to save a login after you sign in and fills it in next time. Passwords stay
+  on the phone, encrypted with a key in Android's secure storage, and the list under **Settings → Saved passwords**
+  asks for your screen lock. Private tabs never save logins.
 - **Password managers** (Bitwarden, 1Password, Proton Pass and others) can fill in logins through Android's autofill.
   Not in private tabs unless you turn it on under **Settings → Private tabs**.
 - A start page with your bookmarks as tiles.

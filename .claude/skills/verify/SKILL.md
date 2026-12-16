@@ -27,6 +27,8 @@ boot; serve; install                           # emulator up, test pages on :876
 |---|---|---|
 | `permissions.html` | Camera / Microphone / Location buttons | `MEDIA OK video`, `MEDIA FAIL NotAllowedError`, `LOC OK`, `LOC FAIL n` |
 | `audio.html` | Play button with a generated tone | `PLAYING` / `PAUSED` |
+| `dialogs.html` | alert / confirm / prompt | `ALERT done`, `CONFIRM true`, `PROMPT abc` |
+| `password.html` | A sign-in form for password saving | `FILLED <username> <password length>` |
 | `downloads.html` | Plain, `download`-attribute, blob and data-URL downloads; single and multiple file upload | files in `/sdcard/Download/`; `UPLOAD OK <input> <count> name:size:bytesRead` |
 | `login.html` | Pretend login (cookie + localStorage) for private/normal isolation | `COOKIE yes / STORAGE yes` or `no` |
 
@@ -60,6 +62,18 @@ must turn it to `no`, leave normal logins alone, and History in a private tab li
 **Downloads and uploads:** tap each download, then `adb shell ls /sdcard/Download/`. Long-press the plain file
 link → `Download link` must save it too. For uploads, tap `Browse…` and pick a file (long-press to select
 several in the second input). The page must show `UPLOAD OK` with each file's real size.
+
+**Page dialogs:** OK in each of `dialogs.html`'s dialogs must update the page and must not crash Palisade
+(`adb logcat -d | grep "FATAL EXCEPTION"`).
+
+**Saved passwords:** in `password.html` type a made-up username and password and tap Sign in. Expect
+`Save password for <user>?`. After Save, reload: the fields fill in by themselves (`FILLED <user> <length>`).
+The database must not hold the password in plain text:
+`adb exec-out run-as com.ivinova.palisade cat databases/logins.db` and search the output for it.
+Settings → Saved passwords lists it; on a phone with a screen lock it asks for that first.
+
+**Reopen closed tabs:** close a tab in the tab switcher and tap Undo (it comes back in the same place), then close
+one, leave the switcher, and use ⋮ → Reopen closed tab.
 
 ## Report
 

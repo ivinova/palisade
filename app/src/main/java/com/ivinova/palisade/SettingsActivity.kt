@@ -1,5 +1,10 @@
 package com.ivinova.palisade
 
+import androidx.biometric.BiometricPrompt
+import androidx.biometric.BiometricManager
+import android.content.ClipboardManager
+import android.content.ClipData
+import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Bundle
 import android.text.InputType
@@ -51,6 +56,13 @@ class SettingsActivity : BaseActivity() {
         }
 
         header("Passwords")
+        switch("Save passwords in Palisade", "Offers to save logins and fills them in next time. Kept encrypted on this phone", SavedLogins.enabled(p)) {
+            p.edit().putBoolean("save_logins", it).apply(); render()
+        }
+        if (SavedLogins.enabled(p)) {
+            val n = app.logins.all().size
+            item("Saved passwords", if (n == 0) "None yet" else "$n saved") { unlockThen { showLogins() } }
+        }
         switch("Let your password manager fill in logins", "Works with Bitwarden, 1Password, Proton Pass and others", PasswordAutofill.enabled(p)) {
             p.edit().putBoolean("autofill", it).apply(); render()
         }
@@ -292,6 +304,63 @@ class SettingsActivity : BaseActivity() {
         AlertDialog.Builder(this).setMessage(msg)
             .setPositiveButton("OK") { _, _ -> action() }
             .setNegativeButton("Cancel", null).show()
+    }
+
+    // ---- saved passwords
+
+    /** Asks for the phone's screen lock (or fingerprint) first. A phone with no screen lock has nothing to ask. */
+    private fun unlockThen(action: () -> Unit) {
+        val authenticators = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        if (BiometricManager.from(this).canAuthenticate(authenticators) != BiometricManager.BIOMETRIC_SUCCESS) {
+            if (getSystemService(KeyguardManager::class.java).isDeviceSecure) toast("Couldn't ask for your screen lock") else action()
+            return
+        }
+        BiometricPrompt(this, mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = action()
+        }).authenticate(BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Saved passwords")
+            .setSubtitle("Unlock to see your saved passwords")
+            .setAllowedAuthenticators(authenticators)
+            .build())
+    }
+
+    private fun showLogins() {
+        val list = app.logins.all().sortedBy { it.host }
+        if (list.isEmpty()) { toast("No saved passwords yet"); return }
+        val labels = list.map { "${it.host}\n${it.username.ifEmpty { "(no username)" }}" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Saved passwords")
+            .setItems(labels) { _, i -> showLogin(list[i]) }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun showLogin(l: SavedLogins.Login) {
+        fun copy(label: String, text: String) {
+            val clip = ClipData.newPlainText(label, text).apply {
+                // Keeps the password out of the keyboard's clipboard preview and history (Android 13+).
+                if (label == "password") description.extras = android.os.PersistableBundle().apply {
+                    putBoolean("android.content.extra.IS_SENSITIVE", true)
+                }
+            }
+            getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+            toast("${label.replaceFirstChar { it.uppercase() }} copied")
+        }
+        val items = arrayOf("Copy username", "Copy password", "Show password", "Delete")
+        AlertDialog.Builder(this).setTitle(l.host)
+            .setItems(items) { _, i ->
+                when (i) {
+                    0 -> copy("username", l.username)
+                    1 -> copy("password", l.password)
+                    2 -> AlertDialog.Builder(this).setTitle(l.username.ifEmpty { l.host }).setMessage(l.password)
+                        .setPositiveButton(android.R.string.ok, null).show()
+                    3 -> AlertDialog.Builder(this).setTitle("Delete this password?")
+                        .setMessage("${l.host}\n${l.username}")
+                        .setPositiveButton("Delete") { _, _ -> app.logins.delete(l.guid); render(); toast("Deleted") }
+                        .setNegativeButton(android.R.string.cancel, null).show()
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     // ---- simple rows

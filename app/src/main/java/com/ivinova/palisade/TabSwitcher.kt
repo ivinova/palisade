@@ -20,6 +20,7 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.snackbar.Snackbar
 
 /**
  * Full-screen tab switcher: your tabs as a grid of cards, with "Tabs" and "Private" at the top.
@@ -31,6 +32,8 @@ class TabSwitcher(
     private val current: () -> Tab?,
     private val onSelect: (Tab) -> Unit,
     private val onClose: (Tab) -> Unit,
+    /** Reopens the tab closed last (the Undo after closing one). */
+    private val onReopen: () -> Unit,
     private val onNew: (private: Boolean) -> Unit,
     /** Asks for the password (if the app lock is on) before the private tabs are shown. */
     private val unlockPrivate: (then: () -> Unit) -> Unit,
@@ -53,6 +56,7 @@ class TabSwitcher(
         setPadding(px(32), px(32), px(32), px(32))
     }
     private val list = RecyclerView(act)
+    private val middle = FrameLayout(act)
     private val closeAll = textButton("Close all")
     private val done = textButton("Done")
     private val add = ImageView(act)
@@ -85,7 +89,7 @@ class TabSwitcher(
                 shown.getOrNull(vh.bindingAdapterPosition)?.let { close(it) } ?: refresh()
             }
         }).attachToRecyclerView(list)
-        val middle = FrameLayout(act).apply {
+        middle.apply {
             addView(list, FrameLayout.LayoutParams(-1, -1))
             addView(emptyText, FrameLayout.LayoutParams(-1, -1))
         }
@@ -122,7 +126,14 @@ class TabSwitcher(
     private fun close(t: Tab) {
         val wasLastOverall = tabs().size == 1
         onClose(t)
-        if (wasLastOverall) dialog.dismiss() else refresh()
+        if (wasLastOverall) { dialog.dismiss(); return }
+        refresh()
+        // Private tabs can't be reopened, so they get no Undo.
+        // Above the bottom row, not over it, so a late tap can't land on Done or Close all instead.
+        if (!t.private) Snackbar.make(middle, "Tab closed", 5000)
+            .setAction("Undo") { onReopen(); refresh() }
+            .setAnchorView(add)
+            .show()
     }
 
     @Suppress("NotifyDataSetChanged")

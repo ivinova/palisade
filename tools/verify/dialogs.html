@@ -1,0 +1,8 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page dialogs test</title>
+<style>body{font:18px sans-serif;margin:16px} button{display:block;width:90%;margin:12px 0;font-size:20px;padding:12px}</style>
+<button onclick="alert('hello'); out.textContent = 'ALERT done'">Alert</button>
+<button onclick="out.textContent = 'CONFIRM ' + confirm('Sure?')">Confirm</button>
+<button onclick="out.textContent = 'PROMPT ' + prompt('Name?', 'abc')">Prompt</button>
+<p id="out">NONE</p>

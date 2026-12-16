@@ -27,6 +27,7 @@ boot; serve; install                           # emulator up, test pages on :876
 |---|---|---|
 | `permissions.html` | Camera / Microphone / Location buttons | `MEDIA OK video`, `MEDIA FAIL NotAllowedError`, `LOC OK`, `LOC FAIL n` |
 | `audio.html` | Play button with a generated tone | `PLAYING` / `PAUSED` |
+| `downloads.html` | Plain, `download`-attribute, blob and data-URL downloads; single and multiple file upload | files in `/sdcard/Download/`; `UPLOAD OK <input> <count> name:size:bytesRead` |
 | `login.html` | Pretend login (cookie + localStorage) for private/normal isolation | `COOKIE yes / STORAGE yes` or `no` |
 
 Open one with `open_url http://localhost:8765/permissions.html`.
@@ -55,6 +56,10 @@ Open one with `open_url http://localhost:8765/permissions.html`.
 keyboard's Go key; `input keyevent ENTER` doesn't submit). A normal tab (`open_url`) must show `COOKIE no`.
 After `am force-stop` a new private tab must still show `COOKIE yes`. History → ⋮ → Clear private data → All time
 must turn it to `no`, leave normal logins alone, and History in a private tab lists only private pages.
+
+**Downloads and uploads:** tap each download, then `adb shell ls /sdcard/Download/`. Long-press the plain file
+link → `Download link` must save it too. For uploads, tap `Browse…` and pick a file (long-press to select
+several in the second input). The page must show `UPLOAD OK` with each file's real size.
 
 ## Report
 

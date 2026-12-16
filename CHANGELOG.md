@@ -4,6 +4,12 @@ What changed in each Palisade release, newest first. Add a line under **Unreleas
 to release, rename it to the new version (matching `versionName` in `app/build.gradle.kts`). The release
 workflow copies that version's section into the GitHub release notes.
 
+## Unreleased
+
+- File uploads work again: files picked from the phone now reach the page instead of coming up empty.
+- Long-press → Download link / Download image now goes through Palisade itself. It works for files behind a
+  login, plain http:// links and private tabs, and a failed download no longer shows as done.
+
 ## [1.3.0] - 2026-12-10
 
 - Private mode redesigned: private tabs keep their history and logins instead of wiping them. Both stay in

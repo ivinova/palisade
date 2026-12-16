@@ -4,12 +4,13 @@ import android.app.DownloadManager
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.webkit.URLUtil
 import android.widget.Toast
+import org.mozilla.geckoview.GeckoWebExecutor
+import org.mozilla.geckoview.WebRequest
 import org.mozilla.geckoview.WebResponse
 import kotlin.concurrent.thread
 
@@ -57,23 +58,21 @@ object Downloads {
         }
     }
 
-    /** Downloads a link (e.g. from the long-press menu) with Android's download manager. */
-    fun enqueue(context: Context, url: String, userAgent: String?) {
+    /**
+     * Downloads a link from the long-press menu. It goes through Gecko rather than Android's download manager, so
+     * it carries the site's cookies (files behind a login), works for http:// links, and a private tab's download
+     * uses the private cookies. [referrer] is the page it was found on; some sites refuse files without it.
+     */
+    fun fetch(context: Context, url: String, private: Boolean, referrer: String?) {
         val ctx = context.applicationContext
         if (!url.startsWith("http")) { toast(ctx, "Can't download this link"); return }
-        val name = URLUtil.guessFileName(url, null, null)
-        try {
-            val req = DownloadManager.Request(Uri.parse(url))
-                .setTitle(name)
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
-            if (userAgent != null) req.addRequestHeader("User-Agent", userAgent)
-            val dmId = ctx.getSystemService(DownloadManager::class.java).enqueue(req)
-            (ctx as App).db.addDownload(name, "", "dm:$dmId", Db.DL_DONE)
-            toast(ctx, "Downloading $name")
-        } catch (e: Exception) {
-            toast(ctx, "Download failed: ${e.message}")
-        }
+        val req = WebRequest.Builder(url).apply { if (referrer?.startsWith("http") == true) referrer(referrer) }.build()
+        val flags = if (private) GeckoWebExecutor.FETCH_FLAGS_PRIVATE else GeckoWebExecutor.FETCH_FLAGS_NONE
+        GeckoWebExecutor((ctx as App).runtime).fetch(req, flags).accept({ response ->
+            if (response == null) toast(ctx, "Download failed")
+            else if (response.statusCode >= 400) { runCatching { response.body?.close() }; toast(ctx, "Download failed (error ${response.statusCode})") }
+            else save(ctx, response)
+        }, { e -> toast(ctx, "Download failed: ${e?.message ?: "network error"}") })
     }
 
     fun openUri(ctx: Context, e: Db.Entry): Uri? = when {

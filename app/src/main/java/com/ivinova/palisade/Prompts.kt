@@ -3,6 +3,7 @@ package com.ivinova.palisade
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.provider.OpenableColumns
 import android.text.InputType
 import android.widget.EditText
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,6 +13,8 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSession.PromptDelegate
 import org.mozilla.geckoview.GeckoSession.PromptDelegate.PromptResponse
+import java.io.File
+import kotlin.concurrent.thread
 
 /** Web page dialogs: alert/confirm/prompt, <select> dropdowns, file uploads, popups. */
 class Prompts(private val act: BaseActivity) : PromptDelegate {
@@ -25,14 +28,38 @@ class Prompts(private val act: BaseActivity) : PromptDelegate {
         val data = r.data
         if (r.resultCode != Activity.RESULT_OK || data == null) { result.complete(prompt.dismiss()); return@registerForActivityResult }
         val clip = data.clipData
-        if (clip != null && prompt.type == PromptDelegate.FilePrompt.Type.MULTIPLE) {
-            val uris = Array<Uri>(clip.itemCount) { clip.getItemAt(it).uri }
-            result.complete(prompt.confirm(act, uris))
+        val picked = if (clip != null && prompt.type == PromptDelegate.FilePrompt.Type.MULTIPLE) {
+            List(clip.itemCount) { clip.getItemAt(it).uri }
         } else {
-            val uri = data.data ?: clip?.getItemAt(0)?.uri
-            result.complete(if (uri != null) prompt.confirm(act, uri) else prompt.dismiss())
+            listOfNotNull(data.data ?: clip?.getItemAt(0)?.uri)
+        }
+        if (picked.isEmpty()) { result.complete(prompt.dismiss()); return@registerForActivityResult }
+        // Gecko turns a content:// URI into a path on shared storage, which Palisade has no permission to read,
+        // so the upload silently comes up empty. Copy the files into the app's cache and hand Gecko those.
+        thread(name = "upload-copy") {
+            val files = picked.mapNotNull { copyForUpload(it) }.toTypedArray()
+            act.runOnUiThread {
+                result.complete(if (files.isEmpty()) prompt.dismiss() else prompt.confirm(act, files))
+            }
         }
     }
+
+    /** Copies a picked file to cache/uploads/<time>/<its name>, returning a file:// URI, or null if it can't be read. */
+    private fun copyForUpload(uri: Uri): Uri? = runCatching {
+        if (uri.scheme == "file") return@runCatching uri
+        val resolver = act.contentResolver
+        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        }?.substringAfterLast('/')?.takeIf { it.isNotBlank() && it != "." && it != ".." } ?: "upload"
+        val root = File(act.cacheDir, "uploads")
+        // A page may keep a picked file until its form is sent, so only older uploads are cleared.
+        val dayAgo = System.currentTimeMillis() - 24 * 60 * 60 * 1000
+        root.listFiles()?.filter { it.lastModified() < dayAgo }?.forEach { it.deleteRecursively() }
+        val dir = File(root, System.nanoTime().toString()).apply { mkdirs() }
+        val out = File(dir, name)
+        resolver.openInputStream(uri)!!.use { input -> out.outputStream().use { input.copyTo(it, 64 * 1024) } }
+        Uri.fromFile(out)
+    }.getOrNull()
 
     /** Completes a result only once, no matter how the dialog was closed. */
     private class Once(val result: GeckoResult<PromptResponse>) {

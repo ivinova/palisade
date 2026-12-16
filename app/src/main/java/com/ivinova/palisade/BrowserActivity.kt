@@ -1236,7 +1236,7 @@ class BrowserActivity : BaseActivity() {
             items += "Share link" to {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), null))
             }
-            items += "Download link" to { Downloads.enqueue(this, link, null) }
+            items += "Download link" to { Downloads.fetch(this, link, tab.private, tab.url) }
             if (vidGrabInstalled()) items += "Download video with VidGrab" to { saveVideo(link) }
         }
         if (src != null && vidGrabInstalled() && (el.type == ContentDelegate.ContextElement.TYPE_VIDEO || el.type == ContentDelegate.ContextElement.TYPE_AUDIO)) {
@@ -1246,7 +1246,7 @@ class BrowserActivity : BaseActivity() {
         }
         if (src != null && el.type == ContentDelegate.ContextElement.TYPE_IMAGE) {
             items += "Open image in new tab" to { newTab(src, tab.private, select = false, index = tabs.indexOf(tab) + 1); toast("Opened in background") }
-            items += "Download image" to { Downloads.enqueue(this, src, null) }
+            items += "Download image" to { Downloads.fetch(this, src, tab.private, tab.url) }
             items += "Copy image address" to { copy(src) }
         }
         if (items.isEmpty()) return

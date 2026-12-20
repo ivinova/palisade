@@ -4,6 +4,18 @@ What changed in each Palisade release, newest first. Add a line under **Unreleas
 to release, rename it to the new version (matching `versionName` in `app/build.gradle.kts`). The release
 workflow copies that version's section into the GitHub release notes.
 
+## [1.4.0] - 2026-12-20
+
+- Fixed a crash when pressing OK in a website's confirm or prompt dialog.
+- Palisade can save your passwords: after you sign in it offers to save the login, and fills it in next time.
+  They stay on this phone, encrypted with a key kept in Android's secure storage. See, copy or delete them under
+  Settings → Saved passwords, which asks for your screen lock first. Private tabs never save logins.
+- Reopen closed tabs: Undo right after closing a tab, or ⋮ → Reopen closed tab for the last 20. Private tabs
+  aren't remembered.
+- File uploads work again: files picked from the phone now reach the page instead of coming up empty.
+- Long-press → Download link / Download image now goes through Palisade itself. It works for files behind a
+  login, plain http:// links and private tabs, and a failed download no longer shows as done.
+
 ## [1.3.0] - 2026-12-10
 
 - Private mode redesigned: private tabs keep their history and logins instead of wiping them. Both stay in

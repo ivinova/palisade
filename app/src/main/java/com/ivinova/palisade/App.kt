@@ -57,8 +57,13 @@ class App : Application(), DefaultLifecycleObserver {
     lateinit var db: Db
 
     val runtime: GeckoRuntime by lazy {
-        GeckoRuntime.create(this, privacySettings()).also { installUBlock(it) }
+        GeckoRuntime.create(this, privacySettings()).also {
+            installUBlock(it)
+            it.autocompleteStorageDelegate = logins
+        }
     }
+    /** Passwords saved in Palisade itself (Settings → Saved passwords). */
+    val logins by lazy { SavedLogins(this, prefs) }
     var uBlock: WebExtension? = null
     var sponsorBlock: WebExtension? = null
     /** Why SponsorBlock isn't running yet, if something went wrong. */

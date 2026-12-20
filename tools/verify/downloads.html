@@ -1,0 +1,23 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Downloads and uploads</title>
+<style>body{font:18px sans-serif;margin:16px} a,button,input{display:block;margin:14px 0;font-size:18px}</style>
+<h3>Downloads</h3>
+<a id="plain" href="sample.bin">Plain file (sample.bin)</a>
+<a id="attr" href="audio.html" download="saved-page.html">Link with download attribute</a>
+<button id="blob">Blob download</button>
+<button id="data">Data URL download</button>
+<h3>Uploads</h3>
+<input id="one" type="file">
+<input id="many" type="file" multiple>
+<p id="out">UPLOAD NONE</p>
+<script>
+function save(href, name) { const a = document.createElement('a'); a.href = href; a.download = name; document.body.append(a); a.click(); a.remove(); }
+document.getElementById('blob').onclick = () => save(URL.createObjectURL(new Blob(['blob download test\n'], {type: 'text/plain'})), 'blob-test.txt');
+document.getElementById('data').onclick = () => save('data:text/plain;base64,ZGF0YSB1cmwgdGVzdAo=', 'data-test.txt');
+for (const id of ['one', 'many']) document.getElementById(id).onchange = async e => {
+  const files = [...e.target.files];
+  const parts = await Promise.all(files.map(async f => `${f.name}:${f.size}:${(await f.arrayBuffer()).byteLength}`));
+  document.getElementById('out').textContent = `UPLOAD OK ${id} ${files.length} ${parts.join(' ')}`;
+};
+</script>

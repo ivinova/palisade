@@ -361,9 +361,19 @@ class BrowserActivity : BaseActivity() {
         updateUi()
     }
 
+    /** A normal tab you closed, with its back/forward history, so ⋮ → Reopen closed tab or Undo can bring it back. */
+    private class ClosedTab(val url: String, val title: String, val state: GeckoSession.SessionState?, val index: Int)
+
+    /** Newest last. Only in memory, and never private tabs: closing one of those still leaves no trace. */
+    private val closedTabs = ArrayDeque<ClosedTab>()
+
     private fun closeTab(tab: Tab) {
         val idx = tabs.indexOf(tab)
         if (idx < 0) return
+        if (!tab.private && tab.url.isNotEmpty() && !tab.url.startsWith("about:")) {
+            closedTabs.addLast(ClosedTab(tab.url, tab.title, tab.state ?: tab.pendingState, idx))
+            if (closedTabs.size > 20) closedTabs.removeFirst()
+        }
         tabs.removeAt(idx)
         if (tab === current) { geckoView.releaseSession(); current = null }
         tab.session.close()
@@ -373,6 +383,16 @@ class BrowserActivity : BaseActivity() {
             current == null -> select(tabs[minOf(idx, tabs.size - 1)])
             else -> { app.currentIndex = tabs.indexOf(current!!); updateUi() }
         }
+    }
+
+    /** Brings back the tab closed last, where it was, and switches to it. False if there's none. */
+    private fun reopenClosedTab(): Boolean {
+        val c = closedTabs.removeLastOrNull() ?: return false
+        // The empty tab Palisade opens after you close the last one is just a stand-in: replace it.
+        val placeholder = tabs.singleOrNull()?.takeIf { !it.private && it.url.isEmpty() }
+        newTab(c.url, false, index = c.index, state = c.state).title = c.title
+        placeholder?.let { closeTab(it) }
+        return true
     }
 
     private fun closePrivateTabs() {
@@ -1066,6 +1086,7 @@ class BrowserActivity : BaseActivity() {
         sheetRow(sheet, box, R.drawable.ic_add, "New tab") { newTab(null, false) }
         sheetRow(sheet, box, R.drawable.ic_private, "New private tab") { openPrivateTab(null) }
         sheetRow(sheet, box, R.drawable.ic_home, "Home") { load("about:blank") }
+        if (closedTabs.isNotEmpty()) sheetRow(sheet, box, R.drawable.ic_history, "Reopen closed tab") { reopenClosedTab() }
         sheetRow(sheet, box, R.drawable.ic_search, "Find in page", pageUrl != null) { showFind() }
         sheetRow(sheet, box, R.drawable.ic_desktop, "Desktop site", trailing = if (t.desktop) "On" else "Off") { toggleDesktop(t) }
         if (vidGrabInstalled()) sheetRow(sheet, box, R.drawable.ic_video, "Save video with VidGrab", pageUrl != null) { saveVideo(pageUrl!!) }
@@ -1236,7 +1257,7 @@ class BrowserActivity : BaseActivity() {
             items += "Share link" to {
                 startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, link), null))
             }
-            items += "Download link" to { Downloads.enqueue(this, link, null) }
+            items += "Download link" to { Downloads.fetch(this, link, tab.private, tab.url) }
             if (vidGrabInstalled()) items += "Download video with VidGrab" to { saveVideo(link) }
         }
         if (src != null && vidGrabInstalled() && (el.type == ContentDelegate.ContextElement.TYPE_VIDEO || el.type == ContentDelegate.ContextElement.TYPE_AUDIO)) {
@@ -1246,7 +1267,7 @@ class BrowserActivity : BaseActivity() {
         }
         if (src != null && el.type == ContentDelegate.ContextElement.TYPE_IMAGE) {
             items += "Open image in new tab" to { newTab(src, tab.private, select = false, index = tabs.indexOf(tab) + 1); toast("Opened in background") }
-            items += "Download image" to { Downloads.enqueue(this, src, null) }
+            items += "Download image" to { Downloads.fetch(this, src, tab.private, tab.url) }
             items += "Copy image address" to { copy(src) }
         }
         if (items.isEmpty()) return
@@ -1265,6 +1286,7 @@ class BrowserActivity : BaseActivity() {
         TabSwitcher(this, tabs = { tabs }, current = { current },
             onSelect = { select(it) },
             onClose = { closeTab(it) },
+            onReopen = { reopenClosedTab() },
             onNew = { private -> if (private) openPrivateTab(null) else newTab(null, false) },
             unlockPrivate = { then -> unlockThen(action = then) },
             icons = home.icons,

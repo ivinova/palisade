@@ -4,7 +4,7 @@ What changed in each Palisade release, newest first. Add a line under **Unreleas
 to release, rename it to the new version (matching `versionName` in `app/build.gradle.kts`). The release
 workflow copies that version's section into the GitHub release notes.
 
-## Unreleased
+## [1.4.0] - 2026-12-20
 
 - Fixed a crash when pressing OK in a website's confirm or prompt dialog.
 - Palisade can save your passwords: after you sign in it offers to save the login, and fills it in next time.
